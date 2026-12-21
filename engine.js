@@ -26,7 +26,9 @@ const netArea = room => {
   return (TERRACE.x * TERRACE.y - TERRACE.fixed.reduce((t, o) => t + (o.x1 - o.x0) * (o.y1 - o.y0), 0)) / 1e4;
 };
 /* Studios: cm, estimados a escala sobre plano (±30 cm), pendientes de medir. x horizontal, y vertical. */
-const STUDIOS = { s1: { x: 640, y: 590, front: "top" }, s2: { x: 640, y: 400, front: "right" }, s3: { x: 590, y: 840, front: "top" } };
+const STUDIOS = { s1: { x: 640, y: 590, front: "top" }, s2: { x: 640, y: 400, front: "right" }, /* pared superior inclinada: 8,40 m a la izquierda y 7,65 m a la derecha; se monta en el rectángulo útil */
+  s3: { x: 590, y: 765, top: 75, front: "top" } };
+const slant = room => (STUDIOS[room] || {}).top || 0;
 const isStudio = room => room in STUDIOS;
 const SETUPS = {
   gala: "Gala", cabaret: "Cabaret", teatro: "Teatro", escuela: "Escuela",
@@ -406,7 +408,9 @@ function build(cfg, N, tight) {
   const fn = { gala: buildRounds, cabaret: buildRounds, teatro: buildTheatre, escuela: buildSchool, u: buildU, imperial: buildImperial, coctel: buildCocktail }[cfg.setup];
   if (isTerrace(cfg.room) && NOT_ON_TERRACE.includes(cfg.setup)) return [];
   const main = fn(cfg, f, ex, N, tight, cfg.room, front);
-  return ex.items.concat(main, gueridons(cfg, f));
+  const all = ex.items.concat(main, gueridons(cfg, f));
+  if (slant(cfg.room)) all.forEach(i => i.y += slant(cfg.room));
+  return all;
 }
 
 const memo = new Map();
@@ -456,4 +460,4 @@ function count(items, chair = "green") {
   c[other] = c.chairs - c[chair];
   return c;
 }
-if (typeof module !== "undefined") module.exports = { build, capacity, count, seated, ROOMS, SETUPS, PER, STUDIOS, bounds, TERRACE, netArea, overFixed };
+if (typeof module !== "undefined") module.exports = { build, capacity, count, seated, ROOMS, SETUPS, PER, STUDIOS, bounds, TERRACE, netArea, overFixed, slant };

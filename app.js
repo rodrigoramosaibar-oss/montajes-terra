@@ -95,20 +95,23 @@ function drawItem(it, idx, num, greenLeft, flag, sel) {
 /* encuadre del plano: el de Terra es fijo; los Studios se centran con la misma proporción */
 function viewBox(room) {
   if (isTerra(room)) return "-110 -240 3010 1930";
-  const { x, y } = isStudio(room) ? STUDIOS[room] : TERRACE, w = Math.max(x + 260, (y + 260) * 1.56), h = w / 1.56;
+  const x = (isStudio(room) ? STUDIOS[room] : TERRACE).x, y = (isStudio(room) ? STUDIOS[room] : TERRACE).y + slant(room), w = Math.max(x + 260, (y + 260) * 1.56), h = w / 1.56;
   return `${(x - w) / 2} ${(y - h) / 2 - 20} ${w} ${h}`;
 }
 const STUDIO_PLAN = { /* puertas, ventanas y pantalla según plano */
   s1: { door: "M0 220V370", win: "M640 295V525", screen: "M230 20H410", note: "" },
   s2: { door: "M55 400H135", win: "M315 0H560", screen: "M620 110V290", note: "" },
-  s3: { door: "M10 840H150", win: "M0 10V235M0 305V535M0 605V830", screen: "M300 20H495", note: "A/A" }
+  s3: { door: "M15 840H160", win: "M0 10V235M0 305V535M0 605V830M590 365V480M590 545V825", screen: "M317 62L507 86" }
 };
 function studioLayer(room) {
-  const { x, y } = STUDIOS[room], p = STUDIO_PLAN[room];
-  return `<rect width="${x}" height="${y}" fill="#faf8f1"/><rect width="${x}" height="${y}" fill="url(#grid)"/><rect width="${x}" height="${y}" fill="none" stroke="#14302a" stroke-width="14"/>`
+  const { x } = STUDIOS[room], top = slant(room), y = STUDIOS[room].y + top, p = STUDIO_PLAN[room];
+  const shape = `M0 0L${x} ${top}V${y}H0Z`;
+  /* aires acondicionados del Studio 3: pared inferior y pared derecha, junto a la esquina superior */
+  const ac = room === "s3" ? [[263, y - 36, 105, 30, 0], [x - 36, 118, 30, 105, 90]].map(([ax, ay, w, h, r]) => `<rect x="${ax}" y="${ay}" width="${w}" height="${h}" fill="#d9dfdb" stroke="#14302a" stroke-width="4"/>` + txt(0, 0, "A/A", 22, "#14302a", `transform="translate(${ax + w / 2} ${ay + h / 2}) rotate(${r})"`)).join("") : "";
+  const size = top ? `${metres(x)} × ${metres(y)} / ${metres(y - top)} m` : `${metres(x)} × ${metres(y)} m`;
+  return `<path d="${shape}" fill="#faf8f1"/><path d="${shape}" fill="url(#grid)"/><path d="${shape}" fill="none" stroke="#14302a" stroke-width="14"/>`
     + `<path d="${p.win}" stroke="#8fc0d0" stroke-width="16"/><path d="${p.door}" stroke="#b9863f" stroke-width="20"/><path d="${p.screen}" stroke="#14302a" stroke-width="10" stroke-dasharray="30 14"/>`
-    + (p.note ? `<rect x="300" y="${y - 35}" width="105" height="30" fill="#d9dfdb"/>` + txt(352, y - 19, p.note, 22, "#14302a") : "")
-    + txt(x / 2, -55, `${ROOMS[room]}   ${metres(x)} × ${metres(y)} m`, 34, "#14302a", 'font-weight="800"');
+    + ac + txt(x / 2, -55, `${ROOMS[room]}   ${size}`, 34, "#14302a", 'font-weight="800"');
 }
 function terraceLayer() {
   const { x, y, fixed } = TERRACE;
@@ -170,10 +173,10 @@ function checks() {
   items.forEach((a, i) => {
     if (isTerrace(S.room) && overFixed(a)) { flag(i, 2); msgs.add("Hay muebles sobre la jardinera, la barra u otro elemento fijo."); }
     const up = hasStage() && onStage(a);
-    if (!up && (a.x < b.x0 || a.x > b.x1 || a.y < 0 || a.y > b.y1)) { flag(i, 2); msgs.add("Hay muebles fuera de la sala."); }
+    if (!up && (a.x < b.x0 || a.x > b.x1 || a.y < slant(S.room) * a.x / b.x1 || a.y > b.y1 + slant(S.room))) { flag(i, 2); msgs.add("Hay muebles fuera de la sala."); }
     if (isRound(a)) {
       const r = a.type === "r200" ? 100 : 90;
-      const wall = Math.min(a.x - b.x0, b.x1 - a.x, a.y, b.y1 - a.y) - r;
+      const wall = Math.min(a.x - b.x0, b.x1 - a.x, a.y - slant(S.room) * a.x / b.x1, b.y1 + slant(S.room) - a.y) - r;
       if (!up && wall < 80) { flag(i, 1); msgs.add("Alguna mesa queda a menos de 80 cm de la pared."); }
       const n = a.seats.length, big = a.type === "r200", std = PER[S.chair][big ? "p200" : "p180"], top = big ? 14 : 12;
       if (n > top) { flag(i, 2); msgs.add(`Una redonda supera las ${top} sillas.`); }
@@ -270,7 +273,7 @@ function refresh() {
   $("addAt").hidden = !hasStage();
   $("doorLeg").textContent = isStudio(S.room) ? "Puerta" : isTerrace(S.room) ? "Puertas a Terra 3" : "Puerta de servicio";
   $("dragHint").textContent = "Arrastra cualquier mueble para recolocarlo" + (hasStage() ? ", también al escenario" : "");
-  $("roomInfo").textContent = `${ROOMS[S.room]}: ${((bb.x1 - bb.x0) / 100).toFixed(2).replace(".", ",")} × ${(bb.y1 / 100).toFixed(2).replace(".", ",")} m, ${Math.round((bb.x1 - bb.x0) * bb.y1 / 1e4)} m²`;
+  $("roomInfo").textContent = `${ROOMS[S.room]}: ${((bb.x1 - bb.x0) / 100).toFixed(2).replace(".", ",")} × ${((bb.y1 + slant(S.room)) / 100).toFixed(2).replace(".", ",")}${slant(S.room) ? " / " + (bb.y1 / 100).toFixed(2).replace(".", ",") : ""} m, ${Math.round((bb.x1 - bb.x0) * (bb.y1 + slant(S.room) / 2) / 1e4)} m²`;
   const sides = isTerrace(S.room) ? ["Fachada de Terra 3", "Lado de la bancada", "Jardinera", "Barra fija"] : isStudio(S.room) ? ["Pared derecha", "Pared izquierda", "Pared superior del plano", "Pared inferior del plano"] : ["Escenario / pantalla (lado Terra 1)", "Pared de ventanas (lado Terra 3)", "Galería superior del plano", "Galería inferior del plano"];
   [...$("front").options].forEach((o, i) => o.textContent = sides[i] + (isStudio(S.room) && o.value === STUDIOS[S.room].front ? " (pantalla)" : ""));
   if (document.activeElement !== $("pax")) $("pax").value = S.pax;
@@ -382,7 +385,7 @@ for (const k of ["3", "2", "1"]) {
 }
 for (const k of Object.keys(STUDIOS)) {
   const b = document.createElement("button"); b.dataset.k = k;
-  b.innerHTML = `${ROOMS[k]}<small>${Math.round(STUDIOS[k].x * STUDIOS[k].y / 1e4)} m²</small>`;
+  b.innerHTML = `${ROOMS[k]}<small>${Math.round(STUDIOS[k].x * (STUDIOS[k].y + slant(k) / 2) / 1e4)} m²</small>`;
   b.onclick = () => { goRoom(k); change(); };
   $("studios").appendChild(b);
 }
