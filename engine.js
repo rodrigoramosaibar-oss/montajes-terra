@@ -358,6 +358,7 @@ function capacity(cfg) {
     geo = opt = Math.min(chairs, seated(build(cfg, 600, false)));
     max = Math.min(chairs, seated(build(cfg, 600, true)));
     max = Math.max(max, opt);
+    opt = Math.min(opt, STOCK.green); // verde solo sin mezclar sillas
     if (cfg.setup === "gala") {
       opt = Math.min(opt, HOUSE[cfg.room]);
       if (HOUSE_MAX[cfg.room]) max = Math.min(max, HOUSE_MAX[cfg.room]);

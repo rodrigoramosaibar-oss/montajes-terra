@@ -53,11 +53,22 @@ select,.event input,#opts input{width:100%;background:var(--pine-2);border:1px s
 .chips button[aria-pressed=true]{background:var(--brass-2);border-color:var(--brass-2);color:#14231f;font-weight:700}
 
 .work{padding:16px;display:flex;flex-direction:column;gap:14px;min-width:0}
-.status{display:flex;gap:14px;align-items:center;background:var(--card);border:1px solid var(--line);border-left:8px solid var(--ok);border-radius:10px;padding:12px 16px}
-.status strong{font-size:20px;font-weight:800;color:var(--ok);white-space:nowrap}
-.status p{font-size:14px}
-.status.warn{border-left-color:var(--warn)}.status.warn strong{color:var(--warn)}
-.status.bad{border-left-color:var(--bad)}.status.bad strong{color:var(--bad)}
+.status{--bg:#1f7a45;--fg:#fff;display:grid;grid-template-columns:auto auto 1fr auto;gap:20px;align-items:center;background:var(--bg);color:var(--fg);border-radius:14px;padding:16px 22px}
+.status.warn{--bg:#f2a900;--fg:#231800}
+.status.bad{--bg:#b3261e}
+.status .sem{display:flex;flex-direction:column;gap:6px;background:#111a17;border-radius:20px;padding:8px}
+.status .sem i{width:20px;height:20px;border-radius:50%;opacity:.18}
+.status .sem .l0{background:#3ddc7f}.status .sem .l1{background:#ffc21f}.status .sem .l2{background:#ff4d42}
+.status .sem i.on{opacity:1;box-shadow:0 0 12px currentColor}
+.status .sem .l0.on{color:#3ddc7f}.status .sem .l1.on{color:#ffc21f}.status .sem .l2.on{color:#ff4d42}
+.status .ico{width:56px;height:56px;fill:none;stroke:currentColor;stroke-width:3.4;stroke-linecap:round;stroke-linejoin:round}
+.status strong{display:block;font-size:30px;line-height:1.1;font-weight:800;text-transform:uppercase}
+.status .msg>b{display:block;font-size:16px;margin-top:2px}
+.status ul{margin:8px 0 0;padding-left:18px;font-size:13px;line-height:1.45}
+.status .num{text-align:center;border-left:2px solid currentColor;padding-left:20px}
+.status .num em{font-style:normal;font-size:44px;font-weight:800;line-height:1}
+.status .num span{font-size:16px;font-weight:700;margin-left:4px}
+.status .num small{display:block;font-size:12px;margin-top:4px}
 .stage{background:var(--card);border:1px solid var(--line);border-radius:12px;overflow:hidden}
 .tools{display:flex;gap:8px 12px;align-items:center;flex-wrap:wrap;padding:9px 12px;border-bottom:1px solid var(--line);font-size:13.5px;min-height:56px}
 .tools label{font-weight:700}
@@ -103,7 +114,11 @@ dialog img{width:100%;display:block;border:1px solid var(--line)}
 @media(max-width:860px){
   #viewPlan{grid-template-columns:1fr}
   .work{padding:10px}
-  .status{flex-direction:column;align-items:flex-start;gap:4px}
+  .status{grid-template-columns:auto 1fr;gap:12px;padding:14px}
+  .status .sem{display:none}
+  .status .ico{width:36px;height:36px}
+  .status strong{font-size:21px}
+  .status .num{grid-column:1/-1;border-left:0;border-top:2px solid currentColor;padding:8px 0 0}
   #plan{min-width:620px}
   #dragHint{display:none}
 }

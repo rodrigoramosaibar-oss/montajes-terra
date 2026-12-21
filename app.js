@@ -181,7 +181,7 @@ function refresh() {
   if (S.setup !== "coctel" && S.manual && placed > S.pax) notes.push(`Hay ${placed - S.pax} sillas de más.`);
   const over = c.r180 > STOCK.r180 || c.r200 > STOCK.r200 || c.board > STOCK.board || c.cocktail > STOCK.cocktail || c.white > STOCK.white;
   if (over) { level = 2; notes.push("Falta mobiliario en el almacén (ver tabla)."); }
-  if (c.white > 0) notes.push(`Se mezclan sillas: ${c.green} verdes y ${c.white} ${c.white === 1 ? "blanca" : "blancas"}.`);
+  if (c.white > 0) { level = Math.max(level, 1); notes.push(`Se mezclan sillas: ${c.green} verdes y ${c.white} ${c.white === 1 ? "blanca" : "blancas"}.`); }
   const stations = items.filter(i => i.type === "drink").length;
   if (S.extras.drink && !S.manual && stations < S.drinks) notes.push(`Solo hay hueco para ${stations} de las ${S.drinks} estaciones de bebida.`);
   if (!S.manual && ["teatro", "escuela"].includes(S.setup) && placed > S.pax) notes.push(`Se montan ${placed} para que los dos lados del pasillo queden iguales.`);
@@ -189,8 +189,14 @@ function refresh() {
   if (chk.flags.includes(2)) level = 2; else if (chk.flags.includes(1)) level = Math.max(level, 1);
   if (S.setup === "coctel") notes.push("Sin aforo de licencia cargado: confirmarlo antes de vender.");
   if (!notes.length) notes.push("Cumple separaciones y hay mobiliario suficiente.");
-  $("status").className = "status" + (level === 1 ? " warn" : level === 2 ? " bad" : "");
-  $("status").innerHTML = `<strong>${["Se puede ofrecer", "Consultar con F&B", "No ofrecer así"][level]}</strong><p>${notes.map(esc).join(" ")}</p>`;
+  const L = [["ok", "Se puede ofrecer", "Puedes proponerlo al cliente.", "M5 12.5l4.5 4.5L19 7.5"],
+    ["warn", "Consultar con F&B", "No lo confirmes sin hablar con F&B.", "M12 5v9M12 18.5v.5"],
+    ["bad", "No ofrecer así", "Cambia la sala, el montaje o los comensales.", "M6.5 6.5l11 11M17.5 6.5l-11 11"]][level];
+  $("status").className = "status " + L[0];
+  $("status").innerHTML = `<div class="sem" aria-hidden="true">${[2, 1, 0].map(k => `<i class="l${k}${k === level ? " on" : ""}"></i>`).join("")}</div>`
+    + `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="${L[3]}"/></svg>`
+    + `<div class="msg"><strong>${L[1]}</strong><b>${L[2]}</b><ul>${notes.map(n => `<li>${esc(n)}</li>`).join("")}</ul></div>`
+    + `<div class="num"><em>${S.pax}</em><span>pax</span><small>Verde hasta ${cap.opt}<br>Máximo ${cap.max}</small></div>`;
 
   $("syncPax").hidden = S.setup === "coctel" || !S.manual || placed === S.pax || !placed;
   $("syncPax").textContent = `Dejarlo en ${placed} comensales`;
@@ -375,12 +381,14 @@ function exportSVG() {
   const stock = [["redondas de 180", c.r180], ["redondas de 200", c.r200], ["tableros", c.board], ["mesas de cóctel", c.cocktail], ["sillas verdes", c.green], ["sillas blancas", c.white], ["gueridones", items.filter(i => i.type === "gueridon").length], ["estaciones de bebida (incluidas en tableros)", items.filter(i => i.type === "drink").length]].filter(r => r[1]).map(r => `${r[1]} ${r[0]}`);
   const t = (x, y, s, size, fill, w = 400, anchor = "start") => `<text x="${x}" y="${y}" font-family="Arial, sans-serif" font-size="${size}" font-weight="${w}" fill="${fill}" text-anchor="${anchor}">${esc(s)}</text>`;
   const st = $("status").querySelector("strong").textContent;
+  const col = $("status").classList.contains("bad") ? "#b3261e" : $("status").classList.contains("warn") ? "#f2a900" : "#1f7a45";
+  const ink = $("status").classList.contains("warn") ? "#231800" : "#ffffff";
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${Hh}" viewBox="0 0 ${W} ${Hh}"><rect width="${W}" height="${Hh}" fill="#fff"/><rect width="${W}" height="260" fill="#14302a"/><rect y="260" width="${W}" height="12" fill="#b9863f"/>`
     + t(100, 125, S.name || `${SETUPS[S.setup]} en ${ROOMS[S.room]}`, 84, "#fff", 700) + t(100, 205, [date, ROOMS[S.room], SETUPS[S.setup]].filter(Boolean).join("   |   "), 46, "#cfdcd7")
     + t(W - 100, 140, `${S.pax} pax`, 110, "#fff", 700, "end") + t(W - 100, 215, "Kimpton Los Monteros Marbella", 40, "#e3c58f", 400, "end")
     + `<svg x="100" y="320" width="${W - 200}" height="1850" viewBox="-110 -240 3010 1930">${planSVG(items.map(() => 0), null)}</svg>`
     + `<path d="M100 2200H${W - 100}" stroke="#14302a" stroke-width="4"/>` + t(100, 2285, "Mobiliario", 46, "#14302a", 700) + t(100, 2355, stock.join(",  "), 44, "#17221f")
-    + t(100, 2430, `Estado: ${st}. Plano orientativo a escala; medidas pendientes de validar en sala.`, 36, "#5d6b66") + `</svg>`;
+    + `<rect x="100" y="2385" width="760" height="75" rx="14" fill="${col}"/>` + t(480, 2437, st.toUpperCase(), 44, ink, 700, "middle") + t(900, 2435, "Plano orientativo a escala; medidas pendientes de validar en sala.", 36, "#5d6b66") + `</svg>`;
 }
 async function makePNG() {
   const url = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(exportSVG());
