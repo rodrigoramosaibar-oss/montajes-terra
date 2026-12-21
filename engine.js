@@ -289,10 +289,12 @@ function buildImperial(cfg, f, ex, N, tight, room, front) {
   const maxT = Math.floor((across - 2 * wall - tw + pitch) / pitch);
   if (maxSeg < 1 || maxT < 1) return [];
   const heads = wide === 4 ? 6 : 0, bps = wide;
+  /* menos mesas posibles que sienten a N respetando el stock de tableros; si ninguna llega, la de más capacidad */
+  const segsStock = n => Math.min(maxSeg, Math.floor((STOCK.board / n - (heads ? 2 : 0)) / bps));
+  const holds = n => n * Math.max(0, segsStock(n) * 6 + heads);
   let nT = 1;
-  while (nT < maxT && nT * (maxSeg * 6 + heads) < N) nT++;
-  let segs = Math.min(maxSeg, Math.ceil(Math.max(1, N / nT - heads) / 6));
-  segs = Math.min(segs, Math.floor((STOCK.board / nT - (heads ? 2 : 0)) / bps));
+  for (let n = 1; n <= maxT; n++) { if (holds(n) > holds(nT)) nT = n; if (holds(n) >= N) { nT = n; break; } }
+  const segs = Math.min(segsStock(nT), Math.ceil(Math.max(1, N / nT - heads) / 6));
   if (segs < 1) return [];
   const items = []; let left = N;
   for (let t = 0; t < nT; t++) {
