@@ -8,8 +8,8 @@ const S = { room: "123", setup: "gala", front: "right", pax: 250, headPax: 6, ca
 try { const s = JSON.parse(localStorage.getItem(KEY)); if (s && ROOMS[s.room] && SETUPS[s.setup]) Object.assign(S, s); } catch (e) {}
 let items = [], selected = null;
 
-const EXTRAS = { stage: "Escenario", bar: "Barra", drink: "Estación de bebida", gueridon: "Gueridones", head: "Mesa presidencial", dance: "Pista de baile", dj: "DJ", buffet: "Buffet", tech: "Mesa técnica" };
-const NAMES = { r180: "Redonda 180", r200: "Redonda 200", board: "Tablero", cocktail: "Cóctel", gueridon: "Gueridón", bar: "Barra", drink: "Estación de bebida", dance: "Pista", dj: "DJ", buffet: "Buffet", tech: "Técnica", stage: "Escenario", imperial: "Imperial", row: "Fila" };
+const EXTRAS = { stage: "Escenario", tv: "TV", bar: "Barra", drink: "Estación de bebida", gueridon: "Gueridones", head: "Mesa presidencial", dance: "Pista de baile", dj: "DJ", buffet: "Buffet", tech: "Mesa técnica" };
+const NAMES = { r180: "Redonda 180", r200: "Redonda 200", board: "Tablero", cocktail: "Cóctel", gueridon: "Gueridón", bar: "Barra", drink: "Estación de bebida", dance: "Pista", dj: "DJ", buffet: "Buffet", tech: "Técnica", stage: "Escenario", tv: "TV", imperial: "Imperial", row: "Fila" };
 const ICONS = {
   gala: '<circle cx="9" cy="8" r="5"/><circle cx="25" cy="8" r="5"/><circle cx="17" cy="19" r="5"/>',
   cabaret: '<circle cx="17" cy="13" r="6"/><g stroke="none"><circle cx="7" cy="13" r="2.5"/><circle cx="10" cy="21" r="2.5"/><circle cx="17" cy="23" r="2.5"/><circle cx="24" cy="21" r="2.5"/><circle cx="27" cy="13" r="2.5"/></g><path d="M8 2h18" fill="none" stroke-width="2"/>',
@@ -79,7 +79,7 @@ function drawItem(it, idx, num, greenLeft, flag, sel) {
   const r = it.rot || 0;
   let extra = "";
   if (num) extra += txt(it.x, it.y - (it.seats.length ? 12 : 0), num, 46, "#14302a", 'font-weight="800"') + (it.seats.length ? txt(it.x, it.y + 32, it.seats.length + " pax", 28, "#5d6b66") : "");
-  if (["bar", "drink", "dj", "buffet", "tech"].includes(it.type)) {
+  if (["bar", "drink", "dj", "buffet", "tech", "tv"].includes(it.type)) {
     const vert = (r % 180 === 90) !== (it.h > it.w);
     extra += txt(0, 0, it.label, 34, it.type === "buffet" ? "#3d2f12" : "#fff", `font-weight="700" transform="translate(${it.x} ${it.y}) rotate(${vert ? -90 : 0})"`);
   }
@@ -231,7 +231,7 @@ function keepStage() {
   if (!hasStage()) return;
   for (const kept of S.stage || []) {
     /* no duplicar el extra que el usuario ya subió al escenario */
-    if (!kept.added && (kept.head || ["dj", "bar", "tech", "drink", "buffet", "dance", "stage"].includes(kept.type))) {
+    if (!kept.added && (kept.head || ["dj", "bar", "tech", "drink", "buffet", "dance", "stage", "tv"].includes(kept.type))) {
       const i = items.findIndex(it => !onStage(it) && it.type === kept.type && !!it.head === !!kept.head);
       if (i >= 0) items.splice(i, 1);
     }
@@ -503,12 +503,12 @@ $("add").onchange = e => {
   if (type === "gueridon") { it.x = b.x0 + 40; it.y = b.y1 / 2; }
   if (type === "r180" || type === "r200") seatFor(it, type === "r200" ? 12 : 10);
   if (type === "board") { it.seats = [{ x: 0, y: 52, a: 180 }]; seatFor(it, 3); }
-  const size = { bar: [Math.min(400, b.x1 - b.x0 - 100), 70], dj: [180, 80], buffet: [90, Math.min(360, b.y1 - 100)], tech: [180, 45], dance: [S.danceW * 100, S.danceD * 100], stage: [S.stageW * 100, S.stageD * 100] }[type];
+  const size = { bar: [Math.min(400, b.x1 - b.x0 - 100), 70], dj: [180, 80], buffet: [90, Math.min(360, b.y1 - 100)], tech: [180, 45], tv: [140, 40], dance: [S.danceW * 100, S.danceD * 100], stage: [S.stageW * 100, S.stageD * 100] }[type];
   if (size) Object.assign(it, { w: size[0], h: size[1], label: NAMES[type] });
   if (up) {
     const n = items.filter(onStage).length;
     Object.assign(it, { x: [2665, 2525, 2805][n % 3], y: 760 + [0, 270, -270][Math.floor(n / 3) % 3] });
-    if (["bar", "dj", "tech", "drink"].includes(type)) it.rot = 90;
+    if (["bar", "dj", "tech", "drink", "tv"].includes(type)) it.rot = 90;
     if (type === "board") it.rot = 270; /* presidencia: sillas detrás, mirando a la sala */
   }
   items.push(it); selected = items.length - 1; touched();
@@ -544,7 +544,7 @@ $("tabCap").onclick = () => tab(true);
 function exportSVG() {
   const c = count(items, S.chair), W = 3508, Hh = 2480;
   const date = S.date ? S.date.split("-").reverse().join("/") : "";
-  const stock = [["redondas de 180", c.r180], ["redondas de 200", c.r200], ["tableros", c.board], ["mesas de cóctel", c.cocktail], ["sillas verdes", c.green], ["sillas blancas", c.white], ["gueridones", items.filter(i => i.type === "gueridon").length], ...items.filter(i => i.type === "stage" || i.type === "dance").map(i => [`${i.type === "stage" ? "escenario" : "pista de baile"} de ${metres(i.w)} × ${metres(i.h)} m`, 1]), ["estaciones de bebida (incluidas en tableros)", items.filter(i => i.type === "drink").length]].filter(r => r[1]).map(r => `${r[1]} ${r[0]}`);
+  const stock = [["redondas de 180", c.r180], ["redondas de 200", c.r200], ["tableros", c.board], ["mesas de cóctel", c.cocktail], ["sillas verdes", c.green], ["sillas blancas", c.white], ["gueridones", items.filter(i => i.type === "gueridon").length], ["TV", items.filter(i => i.type === "tv").length], ...items.filter(i => i.type === "stage" || i.type === "dance").map(i => [`${i.type === "stage" ? "escenario" : "pista de baile"} de ${metres(i.w)} × ${metres(i.h)} m`, 1]), ["estaciones de bebida (incluidas en tableros)", items.filter(i => i.type === "drink").length]].filter(r => r[1]).map(r => `${r[1]} ${r[0]}`);
   const t = (x, y, s, size, fill, w = 400, anchor = "start") => `<text x="${x}" y="${y}" font-family="Arial, sans-serif" font-size="${size}" font-weight="${w}" fill="${fill}" text-anchor="${anchor}">${esc(s)}</text>`;
   const st = $("status").querySelector("strong").textContent;
   const col = $("status").classList.contains("bad") ? "#b3261e" : $("status").classList.contains("warn") ? "#f2a900" : "#1f7a45";

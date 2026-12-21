@@ -131,6 +131,7 @@ function extrasItems(cfg, f) {
     add("dance", Math.min(front + 80 + d / 2, f.D - d / 2), f.W / 2, w, d, "Pista");
     front += 80 + d;
   }
+  if (e.tv) add("tv", 30, f.W * .22, 140, 40, "TV");
   if (e.dj) add("dj", 80, f.W - 190, 180, 80, "DJ");
   if (e.bar) { add("bar", f.D - 45, f.W / 2, 400, 70, "Barra"); back = 110; }
   if (e.buffet) {
