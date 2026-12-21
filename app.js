@@ -82,7 +82,7 @@ function roomLayer(room) {
   }
   /* escenario y pantalla */
   g += `<rect x="2450" y="360" width="430" height="800" fill="${inRoom("1") ? "#2e4a3a" : "#c5ccc8"}" stroke="#14302a" stroke-width="8"/><path d="M2450 360h70M2450 1160h70" stroke="#b9863f" stroke-width="18"/>`;
-  g += txt(2665, 760, "Escenario", 48, inRoom("1") ? "#fff" : "#6b7772", 'font-weight="700" transform="rotate(-90 2665 760)"');
+  g += txt(2665, 1205, "Escenario", 48, inRoom("1") ? "#14302a" : "#6b7772", 'font-weight="700"'); /* rótulo fuera, para no tapar lo que se monte encima */
   if (inRoom("1")) g += `<path d="M2425 480V1040" stroke="#14302a" stroke-width="12" stroke-dasharray="40 18"/>`;
   /* muros y ventanas */
   g += `<rect x="0" y="0" width="2450" height="${H}" fill="none" stroke="#14302a" stroke-width="18"/>`;
@@ -108,16 +108,17 @@ function checks() {
   const flag = (i, l) => flags[i] = Math.max(flags[i], l);
   const isRound = t => t.type === "r180" || t.type === "r200";
   items.forEach((a, i) => {
-    if (a.x < b.x0 || a.x > b.x1 || a.y < 0 || a.y > H) { flag(i, 2); msgs.add("Hay muebles fuera de la sala."); }
+    const up = hasStage() && onStage(a);
+    if (!up && (a.x < b.x0 || a.x > b.x1 || a.y < 0 || a.y > H)) { flag(i, 2); msgs.add("Hay muebles fuera de la sala."); }
     if (isRound(a)) {
       const r = a.type === "r200" ? 100 : 90;
       const wall = Math.min(a.x - b.x0, b.x1 - a.x, a.y, H - a.y) - r;
-      if (wall < 80) { flag(i, 1); msgs.add("Alguna mesa queda a menos de 80 cm de la pared."); }
+      if (!up && wall < 80) { flag(i, 1); msgs.add("Alguna mesa queda a menos de 80 cm de la pared."); }
       const n = a.seats.length, big = a.type === "r200", std = PER[S.chair][big ? "p200" : "p180"], top = big ? 14 : 12;
       if (n > top) { flag(i, 2); msgs.add(`Una redonda supera las ${top} sillas.`); }
       else if (n > std) { flag(i, 1); msgs.add(big ? `Redondas de 200 con más de ${std}: van muy justas.` : `Redondas de 180 con más de ${std}: van justas.`); }
       items.forEach((c, j) => {
-        if (j <= i || !isRound(c)) return;
+        if (j <= i || !isRound(c) || onStage(c) !== up) return;
         const gap = Math.hypot(a.x - c.x, a.y - c.y) - r - (c.type === "r200" ? 100 : 90);
         if (gap < 135) { flag(i, 2); flag(j, 2); msgs.add("Mesas a menos de 137 cm entre sí (en rojo)."); }
         else if (gap < 158) { flag(i, 1); flag(j, 1); msgs.add("Mesas entre 137 y 160 cm: paso justo (en ámbar)."); }
@@ -150,7 +151,31 @@ function alternatives() {
 }
 
 /* ---------- render ---------- */
-function regen() { S.manual = null; selected = null; items = build(cfg(), S.pax, false); if (seated(items) < Math.min(S.pax, capacity(cfg()).max) && S.setup !== "coctel") { const t = build(cfg(), S.pax, true); if (seated(t) > seated(items)) items = t; } }
+/* ---------- escenario: lo que se pone encima se conserva al recalcular ---------- */
+const onStage = it => it.x > 2450 && it.x < 2880 && it.y > 360 && it.y < 1160;
+const hasStage = () => S.room.includes("1");
+function syncStage() {
+  if (!hasStage()) return;
+  items.forEach(it => { /* un tablero en el escenario es presidencia: no cuenta en los comensales */
+    if (it.type !== "board" && it.type !== "row") return;
+    if (onStage(it) && !it.head) { it.head = true; it.stageHead = true; }
+    else if (!onStage(it) && it.stageHead) { delete it.head; delete it.stageHead; }
+  });
+  S.stage = items.filter(onStage).map(it => JSON.parse(JSON.stringify(it)));
+}
+function keepStage() {
+  if (!hasStage()) return;
+  for (const kept of S.stage || []) {
+    /* no duplicar el extra que el usuario ya subió al escenario */
+    if (!kept.added && (kept.head || ["dj", "bar", "tech", "drink", "buffet", "dance"].includes(kept.type))) {
+      const i = items.findIndex(it => !onStage(it) && it.type === kept.type && !!it.head === !!kept.head);
+      if (i >= 0) items.splice(i, 1);
+    }
+  }
+  items.push(...(S.stage || []).map(it => JSON.parse(JSON.stringify(it))));
+}
+
+function regen() { S.manual = null; selected = null; items = build(cfg(), S.pax, false); if (seated(items) < Math.min(S.pax, capacity(cfg()).max) && S.setup !== "coctel") { const t = build(cfg(), S.pax, true); if (seated(t) > seated(items)) items = t; } keepStage(); }
 
 function planSVG(flags, sel) {
   const green = { n: STOCK[S.chair] };
@@ -181,6 +206,7 @@ function refresh() {
   document.querySelectorAll("#setups button").forEach(b => b.setAttribute("aria-pressed", b.dataset.k === S.setup));
   document.querySelectorAll("#extras button").forEach(b => { b.setAttribute("aria-pressed", !!S.extras[b.dataset.k]); b.hidden = b.dataset.k === "head" && S.setup === "imperial"; });
   const bb = bounds(S.room);
+  $("addAt").hidden = !hasStage();
   $("roomInfo").textContent = `${ROOMS[S.room]}: ${((bb.x1 - bb.x0) / 100).toFixed(2).replace(".", ",")} × 15,20 m, ${Math.round((bb.x1 - bb.x0) * H / 1e4)} m²`;
   if (document.activeElement !== $("pax")) $("pax").value = S.pax;
   $("front").value = S.front;
@@ -252,7 +278,7 @@ function refresh() {
   save();
 }
 function change() { regen(); drawOpts(); refresh(); }
-function touched() { S.manual = items; refresh(); }
+function touched() { syncStage(); S.manual = items; refresh(); }
 
 /* ---------- controles ---------- */
 for (const k of ["3", "2", "1"]) {
@@ -276,7 +302,11 @@ for (const [k, name] of Object.entries(SETUPS)) {
 }
 for (const [k, name] of Object.entries(EXTRAS)) {
   const b = document.createElement("button"); b.dataset.k = k; b.textContent = name;
-  b.onclick = () => { S.extras[k] = !S.extras[k]; change(); };
+  b.onclick = () => {
+    S.extras[k] = !S.extras[k];
+    if (!S.extras[k]) S.stage = (S.stage || []).filter(it => k === "head" ? !it.head : it.type !== k);
+    change();
+  };
   $("extras").appendChild(b);
 }
 function drawOpts() {
@@ -363,13 +393,21 @@ document.addEventListener("keydown", e => {
 });
 $("add").onchange = e => {
   const type = e.target.value; e.target.value = ""; if (!type) return;
-  const b = bounds(S.room);
+  const b = bounds(S.room), up = hasStage() && $("addAt").value === "stage";
   const it = item(type, { x: (b.x0 + b.x1) / 2, y: H / 2 }, type === "gueridon" ? { w: 60, h: 60, label: "G" } : {});
-  it.id = Date.now();
+  it.id = Date.now(); it.added = true;
   if (type === "drink") { Object.assign(it, { w: 180, h: 45, label: "Bebidas" }); }
   if (type === "gueridon") { it.x = b.x0 + 40; it.y = H / 2; }
   if (type === "r180" || type === "r200") seatFor(it, type === "r200" ? 12 : 10);
   if (type === "board") { it.seats = [{ x: 0, y: 52, a: 180 }]; seatFor(it, 3); }
+  const size = { bar: [400, 70], dj: [180, 80], buffet: [90, 360], tech: [180, 45], dance: [300, 300] }[type];
+  if (size) Object.assign(it, { w: size[0], h: size[1], label: NAMES[type] });
+  if (up) {
+    const n = items.filter(onStage).length;
+    Object.assign(it, { x: [2665, 2525, 2805][n % 3], y: 760 + [0, 270, -270][Math.floor(n / 3) % 3] });
+    if (["bar", "dj", "tech", "drink"].includes(type)) it.rot = 90;
+    if (type === "board") it.rot = 270; /* presidencia: sillas detrás, mirando a la sala */
+  }
   items.push(it); selected = items.length - 1; touched();
 };
 
