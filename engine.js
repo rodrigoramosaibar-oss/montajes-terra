@@ -432,7 +432,7 @@ const PER = { green: { p180: 10, p200: 12 }, white: { p180: 12, p200: 13 } };
 function capacity(cfg) {
   const chair = cfg.chair === "white" ? "white" : "green";
   cfg = Object.assign({}, cfg, PER[chair]);
-  const key = JSON.stringify([cfg.room, cfg.setup, cfg.front, cfg.extras, cfg.headPax, cfg.cabPax, cfg.wide, cfg.drinks, chair, cfg.stageW, cfg.stageD, cfg.danceW, cfg.danceD]);
+  const key = JSON.stringify([cfg.room, cfg.setup, cfg.front, cfg.extras, cfg.headPax, cfg.cabPax, cfg.wide, cfg.drinks, chair, cfg.service, cfg.stageW, cfg.stageD, cfg.danceW, cfg.danceD]);
   if (memo.has(key)) return memo.get(key);
   let opt, max, geo;
   if (cfg.setup === "coctel") {
@@ -446,7 +446,7 @@ function capacity(cfg) {
     max = Math.max(max, opt);
     /* en cena (gala, cabaret) el verde llega hasta donde no hay que mezclar sillas */
     if (cfg.setup === "gala" || cfg.setup === "cabaret") opt = Math.min(opt, STOCK[chair] - headN);
-    if (cfg.setup === "gala" && ROUND_ROOM[cfg.room]) { opt = Math.min(opt, ROUND_ROOM[cfg.room].opt); max = Math.min(max, ROUND_ROOM[cfg.room].max); }
+    if (cfg.setup === "gala" && ROUND_ROOM[cfg.room]) { opt = Math.min(opt, ROUND_ROOM[cfg.room][cfg.service === "meeting" ? "max" : "opt"]); max = Math.min(max, ROUND_ROOM[cfg.room].max); }
     if (cfg.setup === "gala") {
       if (HOUSE[cfg.room]) opt = Math.min(opt, HOUSE[cfg.room]);
       if (HOUSE_MAX[cfg.room]) max = Math.min(max, HOUSE_MAX[cfg.room]);

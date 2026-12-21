@@ -19,10 +19,11 @@ const ICONS = {
   imperial: '<rect x="5" y="9" width="24" height="8"/><g stroke="none"><circle cx="9" cy="4" r="2"/><circle cx="17" cy="4" r="2"/><circle cx="25" cy="4" r="2"/><circle cx="9" cy="22" r="2"/><circle cx="17" cy="22" r="2"/><circle cx="25" cy="22" r="2"/></g>',
   coctel: '<g stroke="none"><circle cx="7" cy="7" r="3"/><circle cx="24" cy="6" r="3"/><circle cx="16" cy="14" r="3"/><circle cx="8" cy="21" r="3"/><circle cx="27" cy="19" r="3"/></g>'
 };
-const cfg = () => ({ room: S.room, setup: S.setup, front: S.front, extras: S.extras, headPax: S.headPax, cabPax: S.cabPax, p180: S.p180, p200: S.p200, wide: S.wide, drinks: S.drinks, chair: S.chair, stageW: S.stageW, stageD: S.stageD, danceW: S.danceW, danceD: S.danceD });
+const cfg = () => ({ room: S.room, setup: S.setup, front: S.front, extras: S.extras, headPax: S.headPax, cabPax: S.cabPax, p180: S.p180, p200: S.p200, wide: S.wide, drinks: S.drinks, chair: S.chair, service: S.service, stageW: S.stageW, stageD: S.stageD, danceW: S.danceW, danceD: S.danceD });
 /* cada espacio guarda lo suyo: vacío la primera vez y, después, el último montaje */
-const PER_ROOM = ["setup", "front", "pax", "headPax", "cabPax", "p180", "p200", "chair", "wide", "drinks", "extras", "stage", "stageW", "stageD", "danceW", "danceD", "manual", "blank"];
+const PER_ROOM = ["setup", "front", "pax", "headPax", "cabPax", "p180", "p200", "chair", "wide", "drinks", "extras", "stage", "stageW", "stageD", "danceW", "danceD", "manual", "blank", "service"];
 const emptyState = room => ({
+  service: "meal",
   setup: isStudio(room) ? "imperial" : isTerrace(room) ? "coctel" : "gala",
   front: isStudio(room) ? STUDIOS[room].front : "right",
   pax: isStudio(room) ? 12 : isTerrace(room) ? 100 : room.length === 1 ? 80 : room.length === 2 ? 160 : 250,
@@ -120,7 +121,7 @@ function studioLayer(room) {
   const { x } = STUDIOS[room], top = slant(room), y = STUDIOS[room].y + top, p = STUDIO_PLAN[room];
   const shape = `M0 0L${x} ${top}V${y}H0Z`;
   /* aires acondicionados del Studio 3: pared inferior y pared derecha, junto a la esquina superior */
-  const ac = room === "s3" ? [[263, y - 36, 105, 30, 0], [x - 36, 118, 30, 105, 90]].map(([ax, ay, w, h, r]) => `<rect x="${ax}" y="${ay}" width="${w}" height="${h}" fill="#d9dfdb" stroke="#14302a" stroke-width="4"/>` + txt(0, 0, "A/A", 22, "#14302a", `transform="translate(${ax + w / 2} ${ay + h / 2}) rotate(${r})"`)).join("") : "";
+  const ac = room === "s3" ? [[263, y - 36, 105, 30, 0], [x - 36, 118, 30, 105, 90]].map(([ax, ay, w, h, r]) => `<rect x="${ax}" y="${ay}" width="${w}" height="${h}" fill="#d9dfdb" stroke="#14302a" stroke-width="4"/>` + txt(0, 0, "A/A alto", 22, "#14302a", `transform="translate(${ax + w / 2} ${ay + h / 2}) rotate(${r})"`)).join("") : "";
   const size = top ? `${metres(x)} × ${metres(y)} / ${metres(y - top)} m` : `${metres(x)} × ${metres(y)} m`;
   return `<path d="${shape}" fill="#faf8f1"/><path d="${shape}" fill="url(#grid)"/><path d="${shape}" fill="none" stroke="#14302a" stroke-width="14"/>`
     + `<path d="${p.win}" stroke="#8fc0d0" stroke-width="16"/><path d="${p.door}" stroke="#b9863f" stroke-width="20"/><path d="${p.screen}" stroke="#14302a" stroke-width="10" stroke-dasharray="30 14"/>`
@@ -468,6 +469,7 @@ function drawOpts() {
   const pick = (id, label, vals, cur) => `<label for="${id}">${label}</label><select id="${id}">${vals.map(([v, t]) => `<option value="${v}"${v == cur ? " selected" : ""}>${t}</option>`).join("")}</select>`;
   let h = "";
   const nums = (a, b) => Array.from({ length: b - a + 1 }, (_, i) => [a + i, a + i]);
+  if (!S.blank && S.setup === "gala" && ROUND_ROOM[S.room]) h += pick("service", "Uso", [["meal", "Con comida o cena"], ["meeting", "Reunión, sin comida"]], S.service || "meal");
   if (S.blank || S.setup !== "coctel") h += pick("chair", "Silla", [["green", "Verde, 54 × 50 (245)"], ["white", "Blanca, 41 × 37 (183)"]], S.chair);
   if (!S.blank && S.setup === "gala") h += pick("p180", "Pax en redonda de 180", nums(8, 12), S.p180) + pick("p200", "Pax en redonda de 200", nums(10, 14), S.p200);
   if (!S.blank && S.setup === "cabaret") h += pick("cabPax", "Pax por mesa", [[6, 6], [7, 7], [8, 8]], S.cabPax);
@@ -485,7 +487,7 @@ function drawOpts() {
     items.filter(t => t.type === key).forEach(t => { t.w = S[key + "W"] * 100; t.h = S[key + "D"] * 100; });
     touched();
   });
-  o.querySelectorAll("select").forEach(s => s.onchange = () => apply(() => { if (s.id === "chair") { S.chair = s.value; Object.assign(S, PER[S.chair]); } else S[s.id] = +s.value; }));
+  o.querySelectorAll("select").forEach(s => s.onchange = () => apply(() => { if (s.id === "chair") { S.chair = s.value; Object.assign(S, PER[S.chair]); } else S[s.id] = s.id === "service" ? s.value : +s.value; }));
 }
 const setPax = n => apply(() => { S.pax = Math.max(1, Math.min(500, Math.round(n) || 1)); });
 $("paxLess").onclick = () => setPax(S.pax - 5);
