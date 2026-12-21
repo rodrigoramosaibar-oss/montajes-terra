@@ -97,7 +97,7 @@ function extrasItems(cfg, f) {
       const p = f.pt(u, v);
       const taken = obst.some(o => u + h / 2 > o.u0 - 20 && u - h / 2 < o.u1 + 20 && v + w / 2 > o.v0 - 20 && v - w / 2 < o.v1 + 20);
       const door = (p.y < 100 || p.y > H - 100) && DOORS.some(([x, dw]) => p.x + 90 > x && p.x - 90 < x + dw);
-      const stage = p.x > 2350 && ((p.y + 90 > 360 && p.y - 90 < 1160) || (p.y + 90 > 1270 && p.y - 90 < 1366));
+      const stage = p.x > 2350 && ((p.y + 90 > 360 && p.y - 90 < 1160) || (p.y + 90 > 154 && p.y - 90 < 250));
       if (taken || door || stage || u - h / 2 < 100) continue;
       add("drink", u, v, w, h, "Bebidas"); left--;
     }
@@ -346,9 +346,13 @@ function build(cfg, N, tight) {
 
 const memo = new Map();
 /* aforo óptimo (separaciones verdes y norma de la casa) y máximo (mínimas) */
+/* comensales por redonda según la silla: la blanca es más estrecha */
+const PER = { green: { p180: 10, p200: 12 }, white: { p180: 12, p200: 13 } };
+
 function capacity(cfg) {
-  cfg = Object.assign({}, cfg, { p180: 10, p200: 12 });
-  const key = JSON.stringify([cfg.room, cfg.setup, cfg.front, cfg.extras, cfg.headPax, cfg.cabPax, cfg.wide, cfg.drinks]);
+  const chair = cfg.chair === "white" ? "white" : "green";
+  cfg = Object.assign({}, cfg, PER[chair]);
+  const key = JSON.stringify([cfg.room, cfg.setup, cfg.front, cfg.extras, cfg.headPax, cfg.cabPax, cfg.wide, cfg.drinks, chair]);
   if (memo.has(key)) return memo.get(key);
   let opt, max, geo;
   if (cfg.setup === "coctel") {
@@ -360,7 +364,8 @@ function capacity(cfg) {
     geo = opt = Math.min(chairs, seated(build(cfg, 600, false)));
     max = Math.min(chairs, seated(build(cfg, 600, true)));
     max = Math.max(max, opt);
-    opt = Math.min(opt, STOCK.green); // verde solo sin mezclar sillas
+    /* en cena (gala, cabaret) el verde llega hasta donde no hay que mezclar sillas */
+    if (cfg.setup === "gala" || cfg.setup === "cabaret") opt = Math.min(opt, STOCK[chair] - headN);
     if (cfg.setup === "gala") {
       opt = Math.min(opt, HOUSE[cfg.room]);
       if (HOUSE_MAX[cfg.room]) max = Math.min(max, HOUSE_MAX[cfg.room]);
@@ -371,7 +376,7 @@ function capacity(cfg) {
   return r;
 }
 
-function count(items) {
+function count(items, chair = "green") {
   const c = { r180: 0, r200: 0, board: 0, cocktail: 0, chairs: 0 };
   for (const i of items) {
     if (i.type === "r180") c.r180++;
@@ -381,8 +386,9 @@ function count(items) {
     if (i.type === "imperial") c.board += i.boards;
     c.chairs += i.seats.length;
   }
-  c.green = Math.min(c.chairs, STOCK.green);
-  c.white = Math.max(0, c.chairs - STOCK.green);
+  const other = chair === "white" ? "green" : "white";
+  c[chair] = Math.min(c.chairs, STOCK[chair]);
+  c[other] = c.chairs - c[chair];
   return c;
 }
-if (typeof module !== "undefined") module.exports = { build, capacity, count, seated, ROOMS, SETUPS };
+if (typeof module !== "undefined") module.exports = { build, capacity, count, seated, ROOMS, SETUPS, PER};

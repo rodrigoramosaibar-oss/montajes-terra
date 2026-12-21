@@ -122,3 +122,6 @@ dialog img{width:100%;display:block;border:1px solid var(--line)}
   #plan{min-width:620px}
   #dragHint{display:none}
 }
+.status .alt{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:10px;font-size:14px;font-weight:700}
+.status .alt button{background:#fff;color:#14302a;border:0;border-radius:8px;padding:8px 12px;font:700 13px inherit;font-family:inherit;cursor:pointer}
+.status .alt button i{font-style:normal;font-weight:600;color:#5d6b66;margin-left:6px}

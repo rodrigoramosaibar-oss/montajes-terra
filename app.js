@@ -1,7 +1,7 @@
 "use strict";
 const $ = id => document.getElementById(id);
 const KEY = "montajes-terra-v1";
-const S = { room: "123", setup: "gala", front: "right", pax: 250, headPax: 6, cabPax: 7, p180: 10, p200: 12, wide: 2, drinks: 2,
+const S = { room: "123", setup: "gala", front: "right", pax: 250, headPax: 6, cabPax: 7, p180: 10, p200: 12, chair: "green", wide: 2, drinks: 2,
   extras: { bar: true, gueridon: true, head: false, dance: false, dj: false, buffet: false, tech: false },
   name: "", date: "", manual: null };
 try { const s = JSON.parse(localStorage.getItem(KEY)); if (s && ROOMS[s.room] && SETUPS[s.setup]) Object.assign(S, s); } catch (e) {}
@@ -18,12 +18,12 @@ const ICONS = {
   imperial: '<rect x="5" y="9" width="24" height="8"/><g stroke="none"><circle cx="9" cy="4" r="2"/><circle cx="17" cy="4" r="2"/><circle cx="25" cy="4" r="2"/><circle cx="9" cy="22" r="2"/><circle cx="17" cy="22" r="2"/><circle cx="25" cy="22" r="2"/></g>',
   coctel: '<g stroke="none"><circle cx="7" cy="7" r="3"/><circle cx="24" cy="6" r="3"/><circle cx="16" cy="14" r="3"/><circle cx="8" cy="21" r="3"/><circle cx="27" cy="19" r="3"/></g>'
 };
-const cfg = () => ({ room: S.room, setup: S.setup, front: S.front, extras: S.extras, headPax: S.headPax, cabPax: S.cabPax, p180: S.p180, p200: S.p200, wide: S.wide, drinks: S.drinks });
+const cfg = () => ({ room: S.room, setup: S.setup, front: S.front, extras: S.extras, headPax: S.headPax, cabPax: S.cabPax, p180: S.p180, p200: S.p200, wide: S.wide, drinks: S.drinks, chair: S.chair });
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
 const esc = t => String(t).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 
 /* ---------- dibujo ---------- */
-const chair = (s, white) => `<g transform="translate(${s.x} ${s.y}) rotate(${s.a})"><rect x="-21" y="-19" width="42" height="40" rx="11" fill="${white ? "#ffffff" : "#6f8a4a"}" stroke="${white ? "#63706b" : "#4d6232"}" stroke-width="3"/><rect x="-21" y="-27" width="42" height="10" rx="5" fill="${white ? "#63706b" : "#3f5229"}"/></g>`;
+const chair = (s, white) => `<g transform="translate(${s.x} ${s.y}) rotate(${s.a})${white ? " scale(.82 .8)" : ""}"><rect x="-21" y="-19" width="42" height="40" rx="11" fill="${white ? "#ffffff" : "#6f8a4a"}" stroke="${white ? "#63706b" : "#4d6232"}" stroke-width="3"/><rect x="-21" y="-27" width="42" height="10" rx="5" fill="${white ? "#63706b" : "#3f5229"}"/></g>`;
 const txt = (x, y, t, size, fill, extra = "") => `<text x="${x}" y="${y}" font-family="Schibsted Grotesk, sans-serif" font-size="${size}" fill="${fill}" text-anchor="middle" dominant-baseline="central" ${extra}>${esc(t)}</text>`;
 
 function shape(it, label) {
@@ -51,7 +51,7 @@ function shape(it, label) {
   }
 }
 function drawItem(it, idx, num, greenLeft, flag, sel) {
-  const seats = it.seats.map(s => chair(s, greenLeft.n-- <= 0)).join("");
+  const seats = it.seats.map(s => chair(s, (S.chair === "white" ? greenLeft.n-- > 0 : greenLeft.n-- <= 0))).join("");
   const r = it.rot || 0;
   let extra = "";
   if (num) extra += txt(it.x, it.y - (it.seats.length ? 12 : 0), num, 46, "#14302a", 'font-weight="800"') + (it.seats.length ? txt(it.x, it.y + 32, it.seats.length + " pax", 28, "#5d6b66") : "");
@@ -98,7 +98,7 @@ function roomLayer(room) {
     g += `<path d="M${x} 0h${w}M${x} ${H}h${w}" stroke="#faf8f1" stroke-width="22"/>`;
     g += `<path d="M${x} 0v${-h}A${h} ${h} 0 0 1 ${x + h} 0M${x + w} 0v${-h}A${h} ${h} 0 0 0 ${x + h} 0M${x} ${H}v${h}A${h} ${h} 0 0 0 ${x + h} ${H}M${x + w} ${H}v${h}A${h} ${h} 0 0 1 ${x + h} ${H}" fill="none" stroke="#7d8b86" stroke-width="4"/>`;
   }
-  g += `<path d="M2450 1270V1366" stroke="#b9863f" stroke-width="28"/>`;
+  g += `<path d="M2450 154V250" stroke="#b9863f" stroke-width="28"/>`;
   return g;
 }
 
@@ -113,9 +113,9 @@ function checks() {
       const r = a.type === "r200" ? 100 : 90;
       const wall = Math.min(a.x - b.x0, b.x1 - a.x, a.y, H - a.y) - r;
       if (wall < 80) { flag(i, 1); msgs.add("Alguna mesa queda a menos de 80 cm de la pared."); }
-      const n = a.seats.length, std = a.type === "r200" ? 12 : 10, top = a.type === "r200" ? 14 : 12;
+      const n = a.seats.length, big = a.type === "r200", std = PER[S.chair][big ? "p200" : "p180"], top = big ? 14 : 12;
       if (n > top) { flag(i, 2); msgs.add(`Una redonda supera las ${top} sillas.`); }
-      else if (n > std) { flag(i, 1); msgs.add(a.type === "r200" ? "Con 14 en la de 200: excepcional y con silla blanca." : "Hay redondas de 180 con más de 10: van justas."); }
+      else if (n > std) { flag(i, 1); msgs.add(big ? `Redondas de 200 con más de ${std}: van muy justas.` : `Redondas de 180 con más de ${std}: van justas.`); }
       items.forEach((c, j) => {
         if (j <= i || !isRound(c)) return;
         const gap = Math.hypot(a.x - c.x, a.y - c.y) - r - (c.type === "r200" ? 100 : 90);
@@ -127,17 +127,39 @@ function checks() {
   return { flags, msgs: [...msgs] };
 }
 
+/* ---------- alternativas cuando sale rojo ---------- */
+const RELATED = { gala: ["imperial"], cabaret: ["gala"], teatro: [], escuela: ["teatro"], u: ["escuela"], imperial: ["gala"], coctel: [] };
+function alternatives() {
+  const find = (setups, key) => {
+    const out = [];
+    for (const s of setups) for (const r of ["1", "2", "3", "12", "23", "123"]) {
+      if (out.length === 2 || (r === S.room && s === S.setup)) continue;
+      const c = { ...cfg(), room: r, setup: s, ...PER[S.chair] };
+      if (capacity(c)[key] < S.pax) continue;
+      if (s !== "coctel" && seated(build(c, S.pax, false)) < S.pax && seated(build(c, S.pax, true)) < S.pax) continue;
+      out.push([r, s]);
+    }
+    return out;
+  };
+  let list = [], tone = "verde";
+  for (const [setups, key, t] of [[[S.setup], "opt", "verde"], [RELATED[S.setup], "opt", "verde"], [[S.setup], "max", "ámbar"], [RELATED[S.setup], "max", "ámbar"], [S.setup === "coctel" ? [] : ["coctel"], "opt", "verde"]]) {
+    list = find(setups, key); tone = t; if (list.length) break;
+  }
+  if (!list.length) return `<p class="alt">Terra no tiene alternativa para ${S.pax} pax. Habla con F&amp;B.</p>`;
+  return `<div class="alt"><span>Sí funciona:</span>${list.map(([r, s]) => `<button type="button" data-alt="${r}|${s}">${esc(SETUPS[s])} en ${esc(ROOMS[r])} <i>${tone}</i></button>`).join("")}</div>`;
+}
+
 /* ---------- render ---------- */
 function regen() { S.manual = null; selected = null; items = build(cfg(), S.pax, false); if (seated(items) < Math.min(S.pax, capacity(cfg()).max) && S.setup !== "coctel") { const t = build(cfg(), S.pax, true); if (seated(t) > seated(items)) items = t; } }
 
 function planSVG(flags, sel) {
-  const green = { n: STOCK.green };
+  const green = { n: STOCK[S.chair] };
   let num = 0;
   const numbered = items.map(it => ["r180", "r200", "cocktail"].includes(it.type) ? 1 : 0);
   const order = items.map((it, i) => i).filter(i => numbered[i]).sort((a, b) => items[b].x - items[a].x || items[a].y - items[b].y);
   const label = {}; order.forEach(i => label[i] = ++num);
   const layer = t => t === "dance" ? 0 : t === "gueridon" ? 2 : 1;
-  /* las sillas verdes van delante; las blancas, al fondo */
+  /* la silla elegida va delante; la de apoyo, al fondo */
   const f = frame(S.room, S.front), far = it => { const o = f.pt(0, f.W / 2); return S.front === "right" || S.front === "left" ? Math.abs(it.x - o.x) : Math.abs(it.y - o.y); };
   const greens = {};
   items.map((it, i) => i).sort((a, b) => far(items[a]) - far(items[b])).forEach(i => { greens[i] = { n: green.n }; green.n -= items[i].seats.length; });
@@ -152,7 +174,7 @@ function drawPlan() {
 }
 
 function refresh() {
-  const cap = capacity(cfg()), c = count(items), chk = checks();
+  const cap = capacity(cfg()), c = count(items, S.chair), chk = checks();
   const headPax = items.filter(i => i.head).reduce((s, i) => s + i.seats.length, 0);
   const placed = S.setup === "coctel" ? S.pax : seated(items);
   document.querySelectorAll("#rooms button").forEach(b => b.setAttribute("aria-pressed", S.room.includes(b.dataset.k)));
@@ -179,9 +201,9 @@ function refresh() {
   }
   if (S.setup !== "coctel" && placed > cap.opt) level = Math.max(level, placed > cap.max ? 2 : 1);
   if (S.setup !== "coctel" && S.manual && placed > S.pax) notes.push(`Hay ${placed - S.pax} sillas de más.`);
-  const over = c.r180 > STOCK.r180 || c.r200 > STOCK.r200 || c.board > STOCK.board || c.cocktail > STOCK.cocktail || c.white > STOCK.white;
+  const over = c.r180 > STOCK.r180 || c.r200 > STOCK.r200 || c.board > STOCK.board || c.cocktail > STOCK.cocktail || c.white > STOCK.white || c.green > STOCK.green;
   if (over) { level = 2; notes.push("Falta mobiliario en el almacén (ver tabla)."); }
-  if (c.white > 0) { level = Math.max(level, 1); notes.push(`Se mezclan sillas: ${c.green} verdes y ${c.white} ${c.white === 1 ? "blanca" : "blancas"}.`); }
+  if (c.white > 0 && c.green > 0) { if (["gala", "cabaret"].includes(S.setup)) level = Math.max(level, 1); notes.push(`Se mezclan sillas: ${c.green} ${c.green === 1 ? "verde" : "verdes"} y ${c.white} ${c.white === 1 ? "blanca" : "blancas"}.`); }
   const stations = items.filter(i => i.type === "drink").length;
   if (S.extras.drink && !S.manual && stations < S.drinks) notes.push(`Solo hay hueco para ${stations} de las ${S.drinks} estaciones de bebida.`);
   if (!S.manual && ["teatro", "escuela"].includes(S.setup) && placed > S.pax) notes.push(`Se montan ${placed} para que los dos lados del pasillo queden iguales.`);
@@ -195,8 +217,9 @@ function refresh() {
   $("status").className = "status " + L[0];
   $("status").innerHTML = `<div class="sem" aria-hidden="true">${[2, 1, 0].map(k => `<i class="l${k}${k === level ? " on" : ""}"></i>`).join("")}</div>`
     + `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="${L[3]}"/></svg>`
-    + `<div class="msg"><strong>${L[1]}</strong><b>${L[2]}</b><ul>${notes.map(n => `<li>${esc(n)}</li>`).join("")}</ul></div>`
+    + `<div class="msg"><strong>${L[1]}</strong><b>${L[2]}</b><ul>${notes.map(n => `<li>${esc(n)}</li>`).join("")}</ul>${level === 2 ? alternatives() : ""}</div>`
     + `<div class="num"><em>${S.pax}</em><span>pax</span><small>Verde hasta ${cap.opt}<br>Máximo ${cap.max}</small></div>`;
+  $("status").querySelectorAll("[data-alt]").forEach(b => b.onclick = () => { [S.room, S.setup] = b.dataset.alt.split("|"); Object.assign(S, PER[S.chair]); drawOpts(); change(); });
 
   $("syncPax").hidden = S.setup === "coctel" || !S.manual || placed === S.pax || !placed;
   $("syncPax").textContent = `Dejarlo en ${placed} comensales`;
@@ -205,7 +228,7 @@ function refresh() {
   $("stock").innerHTML = rows.filter(r => r[1] > 0).map(r => `<tr class="${r[1] > r[2] ? "over" : ""}"><td>${r[0]}</td><td><b>${r[1]}</b> de ${r[2]}</td></tr>`).join("")
     + (headPax ? `<tr><td>Presidencia (aparte de los ${S.pax})</td><td><b>${headPax}</b> pax</td></tr>` : "");
   const R = {
-    gala: ["160 cm entre mesas (mínimo 137)", "90 cm a la pared", `${S.p180} pax en la de 180, ${S.p200} en la de 200`],
+    gala: ["160 cm entre mesas (mínimo 137)", "90 cm a la pared", `${S.p180} pax en la de 180, ${S.p200} en la de 200, con silla ${S.chair === "white" ? "blanca" : "verde"}`],
     cabaret: ["160 cm entre mesas (mínimo 137)", "Sillas en arco, nadie de espaldas", `${S.cabPax} pax por mesa`],
     teatro: ["Lados del pasillo simétricos (se redondea hacia arriba)", "55 cm por silla, 100 cm entre filas", "Pasillo central de 150 cm (mínimo 120)", "Laterales de 100 cm"],
     escuela: ["Lados del pasillo simétricos (se redondea hacia arriba)", "3 pax por tablero", "150 cm entre filas (mínimo 135)", "Pasillos de 120 cm"],
@@ -261,13 +284,14 @@ function drawOpts() {
   const pick = (id, label, vals, cur) => `<label for="${id}">${label}</label><select id="${id}">${vals.map(([v, t]) => `<option value="${v}"${v == cur ? " selected" : ""}>${t}</option>`).join("")}</select>`;
   let h = "";
   const nums = (a, b) => Array.from({ length: b - a + 1 }, (_, i) => [a + i, a + i]);
+  if (S.setup !== "coctel") h += pick("chair", "Silla", [["green", "Verde, 54 × 50 (245)"], ["white", "Blanca, 41 × 37 (183)"]], S.chair);
   if (S.setup === "gala") h += pick("p180", "Pax en redonda de 180", nums(8, 12), S.p180) + pick("p200", "Pax en redonda de 200", nums(10, 14), S.p200);
   if (S.setup === "cabaret") h += pick("cabPax", "Pax por mesa", [[6, 6], [7, 7], [8, 8]], S.cabPax);
   if (S.setup === "imperial") h += pick("wide", "Ancho", [[2, "2 tableros, sin cabecera"], [4, "4 tableros, con cabeceras"]], S.wide);
   if (S.extras.drink) h += pick("drinks", "Estaciones de bebida", [1, 2, 3, 4].map(n => [n, n]), S.drinks);
   if (S.extras.head && S.setup !== "imperial") h += pick("headPax", "Presidencia", [[3, 3], [6, 6], [9, 9]], S.headPax);
   o.innerHTML = h;
-  o.querySelectorAll("select").forEach(s => s.onchange = () => { S[s.id] = +s.value; change(); });
+  o.querySelectorAll("select").forEach(s => s.onchange = () => { if (s.id === "chair") { S.chair = s.value; Object.assign(S, PER[S.chair]); drawOpts(); } else S[s.id] = +s.value; change(); });
 }
 const setPax = n => { S.pax = Math.max(1, Math.min(500, Math.round(n) || 1)); change(); };
 $("paxLess").onclick = () => setPax(S.pax - 5);
@@ -363,7 +387,7 @@ function drawCaps() {
 }
 $("caps").onclick = e => {
   const b = e.target.closest("button"); if (!b) return;
-  S.room = b.dataset.r; S.setup = b.dataset.s; S.p180 = 10; S.p200 = 12; S.pax = capacity(cfg()).opt; tab(false); change();
+  S.room = b.dataset.r; S.setup = b.dataset.s; Object.assign(S, PER[S.chair]); S.pax = capacity(cfg()).opt; tab(false); change();
 };
 function tab(cap) {
   $("viewPlan").hidden = cap; $("viewCap").hidden = !cap;
@@ -376,7 +400,7 @@ $("tabCap").onclick = () => tab(true);
 
 /* ---------- exportar (A4 apaisado) ---------- */
 function exportSVG() {
-  const c = count(items), W = 3508, Hh = 2480;
+  const c = count(items, S.chair), W = 3508, Hh = 2480;
   const date = S.date ? S.date.split("-").reverse().join("/") : "";
   const stock = [["redondas de 180", c.r180], ["redondas de 200", c.r200], ["tableros", c.board], ["mesas de cóctel", c.cocktail], ["sillas verdes", c.green], ["sillas blancas", c.white], ["gueridones", items.filter(i => i.type === "gueridon").length], ["estaciones de bebida (incluidas en tableros)", items.filter(i => i.type === "drink").length]].filter(r => r[1]).map(r => `${r[1]} ${r[0]}`);
   const t = (x, y, s, size, fill, w = 400, anchor = "start") => `<text x="${x}" y="${y}" font-family="Arial, sans-serif" font-size="${size}" font-weight="${w}" fill="${fill}" text-anchor="${anchor}">${esc(s)}</text>`;
