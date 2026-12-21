@@ -414,6 +414,13 @@ function build(cfg, N, tight) {
   return all;
 }
 
+/* solo los extras, para añadirlos de uno en uno a un espacio vacío o retocado a mano */
+function extrasOnly(cfg) {
+  const f = frame(cfg.room, cfg.front), all = extrasItems(cfg, f).items.concat(gueridons(cfg, f));
+  if (slant(cfg.room)) all.forEach(i => i.y += slant(cfg.room));
+  return all;
+}
+
 const memo = new Map();
 /* aforo óptimo (separaciones verdes y norma de la casa) y máximo (mínimas) */
 /* comensales por redonda según la silla: la blanca es más estrecha */
@@ -461,4 +468,4 @@ function count(items, chair = "green") {
   c[other] = c.chairs - c[chair];
   return c;
 }
-if (typeof module !== "undefined") module.exports = { build, capacity, count, seated, ROOMS, SETUPS, PER, STUDIOS, bounds, TERRACE, netArea, overFixed, slant };
+if (typeof module !== "undefined") module.exports = { build, capacity, count, seated, ROOMS, SETUPS, PER, STUDIOS, bounds, TERRACE, netArea, overFixed, slant, extrasOnly };

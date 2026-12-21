@@ -1,10 +1,10 @@
 "use strict";
 const $ = id => document.getElementById(id);
-const KEY = "montajes-terra-v1";
+const KEY = "montajes-terra-v2";
 const S = { room: "123", setup: "gala", front: "right", pax: 250, headPax: 6, cabPax: 7, p180: 10, p200: 12, chair: "green", wide: 2, drinks: 2,
   extras: { bar: true, gueridon: true, head: false, dance: false, dj: false, buffet: false, tech: false },
-  stageW: 4, stageD: 2, danceW: 5, danceD: 5, mem: {},
-  name: "", date: "", manual: null };
+  stageW: 4, stageD: 2, danceW: 5, danceD: 5, blank: true, stage: [], rooms: {},
+  name: "", date: "", manual: [] };
 try { const s = JSON.parse(localStorage.getItem(KEY)); if (s && ROOMS[s.room] && SETUPS[s.setup]) Object.assign(S, s); } catch (e) {}
 let items = [], selected = null;
 
@@ -20,22 +20,35 @@ const ICONS = {
   coctel: '<g stroke="none"><circle cx="7" cy="7" r="3"/><circle cx="24" cy="6" r="3"/><circle cx="16" cy="14" r="3"/><circle cx="8" cy="21" r="3"/><circle cx="27" cy="19" r="3"/></g>'
 };
 const cfg = () => ({ room: S.room, setup: S.setup, front: S.front, extras: S.extras, headPax: S.headPax, cabPax: S.cabPax, p180: S.p180, p200: S.p200, wide: S.wide, drinks: S.drinks, chair: S.chair, stageW: S.stageW, stageD: S.stageD, danceW: S.danceW, danceD: S.danceD });
-/* Terra y Studios guardan cada uno sus extras, comensales y orientación */
-const group = room => isStudio(room) ? "studio" : isTerrace(room) ? "terrace" : "terra";
-const DEFAULTS = { studio: { extras: {}, pax: 12, front: "right" }, terrace: { extras: {}, pax: 100, front: "right" }, terra: { extras: { bar: true, gueridon: true }, pax: 250, front: "right" } };
-const FIRST = { studio: "imperial", terrace: "coctel" };
-const memory = g => g === group(S.room) ? S : S.mem[g] || DEFAULTS[g];
-const cfgFor = (room, setup) => ({ ...cfg(), room, setup, extras: memory(group(room)).extras, front: isStudio(room) ? STUDIOS[room].front : memory(group(room)).front, ...PER[S.chair] });
+/* cada espacio guarda lo suyo: vacío la primera vez y, después, el último montaje */
+const PER_ROOM = ["setup", "front", "pax", "headPax", "cabPax", "p180", "p200", "chair", "wide", "drinks", "extras", "stage", "stageW", "stageD", "danceW", "danceD", "manual", "blank"];
+const emptyState = room => ({
+  setup: isStudio(room) ? "imperial" : isTerrace(room) ? "coctel" : "gala",
+  front: isStudio(room) ? STUDIOS[room].front : "right",
+  pax: isStudio(room) ? 12 : isTerrace(room) ? 100 : room.length === 1 ? 80 : room.length === 2 ? 160 : 250,
+  headPax: 6, cabPax: 7, p180: PER[S.chair].p180, p200: PER[S.chair].p200, chair: S.chair, wide: 2, drinks: 2,
+  extras: {}, stage: [], stageW: 4, stageD: 2, danceW: 5, danceD: 5, manual: [], blank: true
+});
+const snapshot = () => JSON.parse(JSON.stringify(Object.fromEntries(PER_ROOM.map(k => [k, S[k]]))));
+const cfgFor = (room, setup) => ({ ...cfg(), room, setup, front: isStudio(room) ? STUDIOS[room].front : room === S.room ? S.front : (S.rooms[room] || {}).front || "right", ...PER[S.chair] });
+function load() {
+  selected = null;
+  if (Array.isArray(S.manual)) items = S.manual; else regen();
+}
 function goRoom(room) {
-  if (group(room) !== group(S.room)) {
-    const first = !S.mem[group(room)] && FIRST[group(room)], next = memory(group(room));
-    S.mem[group(S.room)] = { extras: S.extras, pax: S.pax, front: S.front };
-    Object.assign(S, { extras: { ...next.extras }, pax: next.pax, front: next.front });
-    if (first) S.setup = first; /* montaje habitual de ese espacio */
-  }
+  if (room === S.room) return;
+  S.rooms[S.room] = snapshot();
+  const next = S.rooms[room] || emptyState(room);
   S.room = room;
-  if (isStudio(room)) S.front = STUDIOS[room].front;
-  if (isTerrace(room) && NOT_ON_TERRACE.includes(S.setup)) S.setup = "coctel";
+  Object.assign(S, JSON.parse(JSON.stringify(next)));
+  load();
+}
+/* cambiar montaje, comensales u opciones redibuja; si había retoques a mano, se pregunta antes */
+const edited = () => Array.isArray(S.manual) && S.manual.length > 0;
+function apply(mutate) {
+  if (!S.blank && edited() && !confirm("Se perderán los cambios hechos a mano en este espacio. ¿Seguir?")) { drawOpts(); refresh(); return; }
+  mutate();
+  change();
 }
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
 const esc = t => String(t).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
@@ -143,9 +156,9 @@ function roomLayer(room) {
     if (on) g += `<rect x="${a}" y="0" width="${b - a}" height="${H}" fill="url(#grid)"/>`;
     g += txt((a + b) / 2, -190, names[k], 52, on ? "#14302a" : "#8b9893", 'font-weight="800"');
   }
-  /* escenario y pantalla */
-  g += `<rect x="2450" y="360" width="430" height="800" fill="${inRoom("1") ? "#2e4a3a" : "#c5ccc8"}" stroke="#14302a" stroke-width="8"/><path d="M2450 360h70M2450 1160h70" stroke="#b9863f" stroke-width="18"/>`;
-  g += txt(2665, 1205, "Escenario", 48, inRoom("1") ? "#14302a" : "#6b7772", 'font-weight="700"'); /* rótulo fuera, para no tapar lo que se monte encima */
+  /* escenario y pantalla: el fijo solo existe junto a Terra 1 */
+  if (inRoom("1")) g += `<rect x="2450" y="360" width="430" height="800" fill="${inRoom("1") ? "#2e4a3a" : "#c5ccc8"}" stroke="#14302a" stroke-width="8"/><path d="M2450 360h70M2450 1160h70" stroke="#b9863f" stroke-width="18"/>`;
+  if (inRoom("1")) g += txt(2665, 1205, "Escenario", 48, inRoom("1") ? "#14302a" : "#6b7772", 'font-weight="700"'); /* rótulo fuera, para no tapar lo que se monte encima */
   if (inRoom("1")) g += `<path d="M2425 480V1040" stroke="#14302a" stroke-width="12" stroke-dasharray="40 18"/>`;
   /* muros y ventanas */
   g += `<rect x="0" y="0" width="2450" height="${H}" fill="none" stroke="#14302a" stroke-width="18"/>`;
@@ -219,6 +232,7 @@ function alternatives() {
 const onStage = it => it.x > 2450 && it.x < 2880 && it.y > 360 && it.y < 1160;
 const hasStage = () => isTerra(S.room) && S.room.includes("1");
 function syncStage() {
+  if (S.blank) return;
   if (!hasStage()) return;
   items.forEach(it => { /* un tablero en el escenario es presidencia: no cuenta en los comensales */
     if (it.type !== "board" && it.type !== "row") return;
@@ -228,7 +242,7 @@ function syncStage() {
   S.stage = items.filter(onStage).map(it => JSON.parse(JSON.stringify(it)));
 }
 function keepStage() {
-  if (!hasStage()) return;
+  if (!hasStage() || S.blank) return;
   for (const kept of S.stage || []) {
     /* no duplicar el extra que el usuario ya subió al escenario */
     if (!kept.added && (kept.head || ["dj", "bar", "tech", "drink", "buffet", "dance", "stage", "tv"].includes(kept.type))) {
@@ -239,7 +253,7 @@ function keepStage() {
   items.push(...(S.stage || []).map(it => JSON.parse(JSON.stringify(it))));
 }
 
-function regen() { S.manual = null; selected = null; items = build(cfg(), S.pax, false); if (seated(items) < Math.min(S.pax, capacity(cfg()).max) && S.setup !== "coctel") { const t = build(cfg(), S.pax, true); if (seated(t) > seated(items)) items = t; } keepStage(); }
+function regen() { if (S.blank) { items = S.manual = S.manual || []; return; } S.manual = null; selected = null; items = build(cfg(), S.pax, false); if (seated(items) < Math.min(S.pax, capacity(cfg()).max) && S.setup !== "coctel") { const t = build(cfg(), S.pax, true); if (seated(t) > seated(items)) items = t; } keepStage(); }
 
 function planSVG(flags, sel) {
   const green = { n: STOCK[S.chair] };
@@ -267,8 +281,8 @@ function refresh() {
   const headPax = items.filter(i => i.head).reduce((s, i) => s + i.seats.length, 0);
   const placed = S.setup === "coctel" ? S.pax : seated(items);
   document.querySelectorAll("#rooms button, #studios button, #terrace button").forEach(b => b.setAttribute("aria-pressed", !isTerra(b.dataset.k) || !isTerra(S.room) ? S.room === b.dataset.k : S.room.includes(b.dataset.k)));
-  document.querySelectorAll("#setups button").forEach(b => { b.setAttribute("aria-pressed", b.dataset.k === S.setup); b.disabled = isTerrace(S.room) && NOT_ON_TERRACE.includes(b.dataset.k); });
-  document.querySelectorAll("#extras button").forEach(b => { b.setAttribute("aria-pressed", !!S.extras[b.dataset.k]); b.hidden = b.dataset.k === "head" && S.setup === "imperial"; });
+  document.querySelectorAll("#setups button").forEach(b => { b.setAttribute("aria-pressed", !S.blank && b.dataset.k === S.setup); b.disabled = isTerrace(S.room) && NOT_ON_TERRACE.includes(b.dataset.k); });
+  document.querySelectorAll("#extras button").forEach(b => { b.setAttribute("aria-pressed", !!S.extras[b.dataset.k]); b.hidden = b.dataset.k === "head" && S.setup === "imperial" && !S.blank; });
   const bb = bounds(S.room);
   $("addAt").hidden = !hasStage();
   $("doorLeg").textContent = isStudio(S.room) ? "Puerta" : isTerrace(S.room) ? "Puertas a Terra 3" : "Puerta de servicio";
@@ -285,6 +299,18 @@ function refresh() {
   m[3].style.left = Math.min(100, S.pax / top * 100) + "%";
   $("useOpt").textContent = "Óptimo " + cap.opt; $("useMax").textContent = "Máximo " + cap.max;
 
+  $("meter").hidden = S.blank; $("useOpt").parentElement.hidden = S.blank;
+  if (S.blank) { /* montaje libre: no hay aforo que validar, solo separaciones, paredes y mobiliario */
+    const free = [], chairs = seated(items);
+    let lv = chk.flags.includes(2) ? 2 : chk.flags.includes(1) ? 1 : 0;
+    if (c.r180 > STOCK.r180 || c.r200 > STOCK.r200 || c.board > STOCK.board || c.cocktail > STOCK.cocktail || c.white > STOCK.white || c.green > STOCK.green) { lv = 2; free.push("Falta mobiliario en el almacén (ver tabla)."); }
+    free.push(...chk.msgs);
+    const head = !items.length ? "Espacio vacío" : lv === 2 ? "Revisa el montaje" : lv === 1 ? "Montaje libre: va justo" : "Montaje libre";
+    const sub = !items.length ? "Elige un montaje o añade muebles uno a uno." : "Aforo sin validar: elige un montaje para comprobarlo.";
+    $("status").className = "status " + (!items.length ? "free" : ["free", "warn", "bad"][lv]);
+    $("status").innerHTML = `<div class="msg"><strong>${head}</strong><b>${sub}</b><ul>${free.map(n => `<li>${esc(n)}</li>`).join("")}</ul></div>` + (chairs ? `<div class="num"><em>${chairs}</em><span>pax</span></div>` : "");
+    $("syncPax").hidden = true;
+  } else {
   let level = S.pax <= cap.opt ? 0 : S.pax <= cap.max ? 1 : 2;
   const notes = [];
   if (S.pax > cap.max) notes.push(`El máximo para este montaje es ${cap.max}. No ofrecer.`);
@@ -319,11 +345,12 @@ function refresh() {
     + `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="${L[3]}"/></svg>`
     + `<div class="msg"><strong>${L[1]}</strong><b>${L[2]}</b><ul>${notes.map(n => `<li>${esc(n)}</li>`).join("")}</ul>${level === 2 ? alternatives() : ""}</div>`
     + `<div class="num"><em>${S.pax}</em><span>pax</span><small>Verde hasta ${cap.opt}<br>Máximo ${cap.max}</small></div>`;
-  $("status").querySelectorAll("[data-alt]").forEach(b => b.onclick = () => { const [room, setup] = b.dataset.alt.split("|"), pax = S.pax; goRoom(room); S.setup = setup; S.pax = pax; Object.assign(S, PER[S.chair]); drawOpts(); change(); });
+  $("status").querySelectorAll("[data-alt]").forEach(b => b.onclick = () => { const [room, setup] = b.dataset.alt.split("|"), pax = S.pax, extras = { ...S.extras }; goRoom(room); apply(() => { Object.assign(S, { blank: false, setup, pax, extras }, PER[S.chair]); }); });
 
   $("syncPax").hidden = S.setup === "coctel" || !S.manual || placed === S.pax || !placed;
   $("syncPax").textContent = `Dejarlo en ${placed} comensales`;
 
+    }
   const rows = [["Redonda 180 cm", c.r180, STOCK.r180], ["Redonda 200 cm", c.r200, STOCK.r200], ["Tablero 180 × 45", c.board, STOCK.board], ["Mesa de cóctel", c.cocktail, STOCK.cocktail], ["Silla verde", c.green, STOCK.green], ["Silla blanca", c.white, STOCK.white]];
   $("stock").innerHTML = rows.filter(r => r[1] > 0).map(r => `<tr class="${r[1] > r[2] ? "over" : ""}"><td>${r[0]}</td><td><b>${r[1]}</b> de ${r[2]}</td></tr>`).join("")
     + (headPax ? `<tr><td>Presidencia (aparte de los ${S.pax})</td><td><b>${headPax}</b> pax</td></tr>` : "");
@@ -344,9 +371,10 @@ function refresh() {
     teatro: ["Lados del pasillo simétricos", "55 cm por silla, 90 cm entre filas", "Pasillo de 90 cm (mínimo 70)", "Laterales de 40 cm (mínimo 30)"],
     escuela: ["3 pax por tablero", "150 cm entre filas (mínimo 135)", "Laterales de 60 cm (mínimo 20)"]
   });
-  $("rules").innerHTML = R[S.setup].map(t => `<li>${t}</li>`).join("");
+  $("rules").innerHTML = S.blank ? "<li>Se aplican al elegir un montaje.</li>" : R[S.setup].map(t => `<li>${t}</li>`).join("");
 
-  $("auto").hidden = !S.manual;
+  $("auto").hidden = !S.manual || S.blank;
+  $("clear").hidden = !items.length;
   $("dragHint").hidden = selected !== null;
   $("selTools").hidden = selected === null;
   if (selected !== null) {
@@ -360,47 +388,72 @@ function refresh() {
   save();
 }
 function change() { regen(); drawOpts(); refresh(); }
-function touched() { syncStage(); S.manual = items; refresh(); }
+function touched() {
+  syncStage(); S.manual = items;
+  for (const k in S.extras) if (S.extras[k] && !items.some(i => isExtra(i, k))) S.extras[k] = false;
+  refresh();
+}
+const isExtra = (i, k) => k === "head" ? !!i.head : i.type === k && !i.head;
+/* primer hueco libre cerca del punto pedido, para que lo añadido no se apile */
+const half = i => i.type === "r200" ? [150, 150] : i.type === "r180" ? [140, 140] : i.type === "cocktail" ? [60, 60] : i.type === "board" ? [95, 60] : ((i.rot || 0) % 180 === 90 ? [(i.h || 60) / 2, (i.w || 60) / 2] : [(i.w || 60) / 2, (i.h || 60) / 2]);
+function place(it) {
+  const b = bounds(S.room), top = slant(S.room), [w, h] = half(it);
+  const ok = (x, y) => x - w >= 0 && x + w <= b.x1 && x - w >= b.x0 && y - h >= top * x / b.x1 && y + h <= b.y1 + top
+    && !(isTerrace(S.room) && TERRACE.fixed.some(o => x + w > o.x0 && x - w < o.x1 && y + h > o.y0 && y - h < o.y1))
+    && !items.some(o => { const [ow, oh] = half(o); return Math.abs(x - o.x) < w + ow && Math.abs(y - o.y) < h + oh; });
+  if (ok(it.x, it.y)) return;
+  let best = null;
+  for (let x = b.x0; x <= b.x1; x += 20) for (let y = 0; y <= b.y1 + top; y += 20) {
+    const d = Math.hypot(x - it.x, y - it.y);
+    if ((!best || d < best.d) && ok(x, y)) best = { x, y, d };
+  }
+  if (best) { it.x = best.x; it.y = best.y; }
+}
 
 /* ---------- controles ---------- */
 for (const k of ["3", "2", "1"]) {
   const b = document.createElement("button"); b.dataset.k = k;
   b.innerHTML = `Terra ${k}<small>${{ 1: 121, 2: 128, 3: 123 }[k]} m²</small>`;
   b.onclick = () => {
-    if (!isTerra(S.room)) { goRoom(k); change(); return; }
+    if (!isTerra(S.room)) { goRoom(k); drawOpts(); refresh(); return; }
     let set = new Set(S.room.split(""));
     if (set.has(k)) set.delete(k); else set.add(k);
     let r = [...set].sort().join("");
     if (r === "13") r = "123";
     if (!r) return;
-    goRoom(r); change();
+    goRoom(r); drawOpts(); refresh();
   };
   $("rooms").appendChild(b);
 }
 {
   const b = document.createElement("button"); b.dataset.k = "tz";
   b.innerHTML = `Terraza<small>≈ ${Math.round(netArea("tz"))} m² útiles</small>`;
-  b.onclick = () => { goRoom("tz"); change(); };
+  b.onclick = () => { goRoom("tz"); drawOpts(); refresh(); };
   $("terrace").appendChild(b);
 }
 for (const k of Object.keys(STUDIOS)) {
   const b = document.createElement("button"); b.dataset.k = k;
   b.innerHTML = `${ROOMS[k]}<small>${Math.round(STUDIOS[k].x * (STUDIOS[k].y + slant(k) / 2) / 1e4)} m²</small>`;
-  b.onclick = () => { goRoom(k); change(); };
+  b.onclick = () => { goRoom(k); drawOpts(); refresh(); };
   $("studios").appendChild(b);
 }
 for (const [k, name] of Object.entries(SETUPS)) {
   const b = document.createElement("button"); b.dataset.k = k;
   b.innerHTML = `<svg viewBox="0 0 34 26" aria-hidden="true">${ICONS[k]}</svg>${name}`;
-  b.onclick = () => { S.setup = k; change(); };
+  b.onclick = () => apply(() => { S.blank = false; S.setup = k; });
   $("setups").appendChild(b);
 }
 for (const [k, name] of Object.entries(EXTRAS)) {
   const b = document.createElement("button"); b.dataset.k = k; b.textContent = name;
   b.onclick = () => {
     S.extras[k] = !S.extras[k];
-    if (!S.extras[k]) S.stage = (S.stage || []).filter(it => k === "head" ? !it.head : it.type !== k);
-    change();
+    if (!S.extras[k]) S.stage = (S.stage || []).filter(it => !isExtra(it, k));
+    if (!S.blank && !S.manual) return change(); /* reparto automático sin retocar: se recoloca todo */
+    /* vacío o retocado a mano: se pone o se quita solo ese extra */
+    if (S.extras[k]) {
+      for (const it of extrasOnly(cfg()).filter(i => isExtra(i, k))) { it.id = Date.now() + Math.random(); it.added = true; if (k !== "gueridon") place(it); items.push(it); }
+    } else items = items.filter(i => !isExtra(i, k));
+    S.manual = items; selected = null; drawOpts(); refresh();
   };
   $("extras").appendChild(b);
 }
@@ -409,10 +462,10 @@ function drawOpts() {
   const pick = (id, label, vals, cur) => `<label for="${id}">${label}</label><select id="${id}">${vals.map(([v, t]) => `<option value="${v}"${v == cur ? " selected" : ""}>${t}</option>`).join("")}</select>`;
   let h = "";
   const nums = (a, b) => Array.from({ length: b - a + 1 }, (_, i) => [a + i, a + i]);
-  if (S.setup !== "coctel") h += pick("chair", "Silla", [["green", "Verde, 54 × 50 (245)"], ["white", "Blanca, 41 × 37 (183)"]], S.chair);
-  if (S.setup === "gala") h += pick("p180", "Pax en redonda de 180", nums(8, 12), S.p180) + pick("p200", "Pax en redonda de 200", nums(10, 14), S.p200);
-  if (S.setup === "cabaret") h += pick("cabPax", "Pax por mesa", [[6, 6], [7, 7], [8, 8]], S.cabPax);
-  if (S.setup === "imperial") h += pick("wide", "Ancho", [[2, "2 tableros, sin cabecera"], [4, "4 tableros, con cabeceras"]], S.wide);
+  if (S.blank || S.setup !== "coctel") h += pick("chair", "Silla", [["green", "Verde, 54 × 50 (245)"], ["white", "Blanca, 41 × 37 (183)"]], S.chair);
+  if (!S.blank && S.setup === "gala") h += pick("p180", "Pax en redonda de 180", nums(8, 12), S.p180) + pick("p200", "Pax en redonda de 200", nums(10, 14), S.p200);
+  if (!S.blank && S.setup === "cabaret") h += pick("cabPax", "Pax por mesa", [[6, 6], [7, 7], [8, 8]], S.cabPax);
+  if (!S.blank && S.setup === "imperial") h += pick("wide", "Ancho", [[2, "2 tableros, sin cabecera"], [4, "4 tableros, con cabeceras"]], S.wide);
   if (S.extras.drink) h += pick("drinks", "Estaciones de bebida", [1, 2, 3, 4].map(n => [n, n]), S.drinks);
   if (S.extras.head && S.setup !== "imperial") h += pick("headPax", "Presidencia", [[3, 3], [6, 6], [9, 9]], S.headPax);
   const dims = (key, label) => `<label>${label}: ancho × fondo (m)</label><div class="dims">${["W", "D"].map(a => `<input type="number" data-dim="${key}${a}" min="1" max="24" step="0.5" value="${S[key + a]}" aria-label="${label}, ${a === "W" ? "ancho" : "fondo"} en metros">`).join("<span>×</span>")}</div>`;
@@ -421,22 +474,28 @@ function drawOpts() {
   o.innerHTML = h;
   o.querySelectorAll("input[data-dim]").forEach(i => i.onchange = () => {
     S[i.dataset.dim] = Math.max(1, Math.min(24, +i.value || 1)); i.value = S[i.dataset.dim];
-    if (S.stage) S.stage = S.stage.filter(t => t.added || !i.dataset.dim.startsWith(t.type));
-    change();
+    const key = i.dataset.dim.slice(0, -1);
+    if (!S.blank && !S.manual) { S.stage = S.stage.filter(t => t.added || t.type !== key); return change(); }
+    items.filter(t => t.type === key).forEach(t => { t.w = S[key + "W"] * 100; t.h = S[key + "D"] * 100; });
+    touched();
   });
-  o.querySelectorAll("select").forEach(s => s.onchange = () => { if (s.id === "chair") { S.chair = s.value; Object.assign(S, PER[S.chair]); drawOpts(); } else S[s.id] = +s.value; change(); });
+  o.querySelectorAll("select").forEach(s => s.onchange = () => apply(() => { if (s.id === "chair") { S.chair = s.value; Object.assign(S, PER[S.chair]); } else S[s.id] = +s.value; }));
 }
-const setPax = n => { S.pax = Math.max(1, Math.min(500, Math.round(n) || 1)); change(); };
+const setPax = n => apply(() => { S.pax = Math.max(1, Math.min(500, Math.round(n) || 1)); });
 $("paxLess").onclick = () => setPax(S.pax - 5);
 $("paxMore").onclick = () => setPax(S.pax + 5);
 $("pax").onchange = e => setPax(+e.target.value);
 $("useOpt").onclick = () => setPax(capacity(cfg()).opt);
 $("useMax").onclick = () => setPax(capacity(cfg()).max);
-$("front").onchange = e => { S.front = e.target.value; change(); };
+$("front").onchange = e => { const v = e.target.value; apply(() => { S.front = v; }); };
 $("evName").value = S.name; $("evDate").value = S.date;
 $("evName").oninput = e => { S.name = e.target.value; save(); };
 $("evDate").onchange = e => { S.date = e.target.value; save(); };
-$("auto").onclick = change;
+$("auto").onclick = () => { S.manual = null; change(); };
+$("clear").onclick = () => {
+  if (!confirm("¿Vaciar este espacio?")) return;
+  S.blank = true; S.extras = {}; S.stage = []; items = S.manual = []; selected = null; drawOpts(); refresh();
+};
 
 /* ---------- arrastrar y editar ---------- */
 const svg = $("plan");
@@ -510,7 +569,7 @@ $("add").onchange = e => {
     Object.assign(it, { x: [2665, 2525, 2805][n % 3], y: 760 + [0, 270, -270][Math.floor(n / 3) % 3] });
     if (["bar", "dj", "tech", "drink", "tv"].includes(type)) it.rot = 90;
     if (type === "board") it.rot = 270; /* presidencia: sillas detrás, mirando a la sala */
-  }
+  } else if (type !== "gueridon") place(it);
   items.push(it); selected = items.length - 1; touched();
 };
 
@@ -529,7 +588,7 @@ function drawCaps() {
 }
 $("caps").onclick = e => {
   const b = e.target.closest("button"); if (!b) return;
-  goRoom(b.dataset.r); S.setup = b.dataset.s; Object.assign(S, PER[S.chair]); S.pax = capacity(cfg()).opt; tab(false); change();
+  const room = b.dataset.r, setup = b.dataset.s, extras = { ...S.extras }, opt = capacity(cfgFor(room, setup)).opt; goRoom(room); tab(false); apply(() => { Object.assign(S, { blank: false, setup, extras, pax: opt }, PER[S.chair]); });
 };
 function tab(cap) {
   $("viewPlan").hidden = cap; $("viewCap").hidden = !cap;
@@ -547,11 +606,11 @@ function exportSVG() {
   const stock = [["redondas de 180", c.r180], ["redondas de 200", c.r200], ["tableros", c.board], ["mesas de cóctel", c.cocktail], ["sillas verdes", c.green], ["sillas blancas", c.white], ["gueridones", items.filter(i => i.type === "gueridon").length], ["TV", items.filter(i => i.type === "tv").length], ...items.filter(i => i.type === "stage" || i.type === "dance").map(i => [`${i.type === "stage" ? "escenario" : "pista de baile"} de ${metres(i.w)} × ${metres(i.h)} m`, 1]), ["estaciones de bebida (incluidas en tableros)", items.filter(i => i.type === "drink").length]].filter(r => r[1]).map(r => `${r[1]} ${r[0]}`);
   const t = (x, y, s, size, fill, w = 400, anchor = "start") => `<text x="${x}" y="${y}" font-family="Arial, sans-serif" font-size="${size}" font-weight="${w}" fill="${fill}" text-anchor="${anchor}">${esc(s)}</text>`;
   const st = $("status").querySelector("strong").textContent;
-  const col = $("status").classList.contains("bad") ? "#b3261e" : $("status").classList.contains("warn") ? "#f2a900" : "#1f7a45";
+  const col = $("status").classList.contains("bad") ? "#b3261e" : $("status").classList.contains("warn") ? "#f2a900" : $("status").classList.contains("free") ? "#4f5f59" : "#1f7a45";
   const ink = $("status").classList.contains("warn") ? "#231800" : "#ffffff";
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${Hh}" viewBox="0 0 ${W} ${Hh}"><rect width="${W}" height="${Hh}" fill="#fff"/><rect width="${W}" height="260" fill="#14302a"/><rect y="260" width="${W}" height="12" fill="#b9863f"/>`
-    + t(100, 125, S.name || `${SETUPS[S.setup]} en ${ROOMS[S.room]}`, 84, "#fff", 700) + t(100, 205, [date, ROOMS[S.room], SETUPS[S.setup]].filter(Boolean).join("   |   "), 46, "#cfdcd7")
-    + t(W - 100, 140, `${S.pax} pax`, 110, "#fff", 700, "end") + t(W - 100, 215, "Kimpton Los Monteros Marbella", 40, "#e3c58f", 400, "end")
+    + t(100, 125, S.name || `${S.blank ? "Montaje libre" : SETUPS[S.setup]} en ${ROOMS[S.room]}`, 84, "#fff", 700) + t(100, 205, [date, ROOMS[S.room], S.blank ? "Montaje libre" : SETUPS[S.setup]].filter(Boolean).join("   |   "), 46, "#cfdcd7")
+    + t(W - 100, 140, `${S.blank ? seated(items) : S.pax} pax`, 110, "#fff", 700, "end") + t(W - 100, 215, "Kimpton Los Monteros Marbella", 40, "#e3c58f", 400, "end")
     + `<svg x="100" y="320" width="${W - 200}" height="1850" viewBox="${viewBox(S.room)}">${planSVG(items.map(() => 0), null)}</svg>`
     + `<path d="M100 2200H${W - 100}" stroke="#14302a" stroke-width="4"/>` + t(100, 2285, "Mobiliario", 46, "#14302a", 700) + t(100, 2355, stock.join(",  "), 44, "#17221f")
     + `<rect x="100" y="2385" width="760" height="75" rx="14" fill="${col}"/>` + t(480, 2437, st.toUpperCase(), 44, ink, 700, "middle") + t(900, 2435, "Plano orientativo a escala; medidas pendientes de validar en sala.", 36, "#5d6b66") + `</svg>`;
@@ -574,7 +633,7 @@ $("export").onclick = async () => {
   selected = null; refresh();
   let blob;
   try { blob = await makePNG(); } catch (e) { $("status").innerHTML = "<strong>No se pudo crear la imagen</strong><p>Recarga la página y vuelve a exportar.</p>"; return; }
-  const file = `montaje-${S.setup}-${isStudio(S.room) ? "studio-" + S.room[1] : isTerrace(S.room) ? "terraza" : "terra-" + S.room}-${S.pax}pax.png`;
+  const file = `montaje-${S.blank ? "libre" : S.setup}-${isStudio(S.room) ? "studio-" + S.room[1] : isTerrace(S.room) ? "terraza" : "terra-" + S.room}-${S.blank ? seated(items) : S.pax}pax.png`;
   if (dl) {
     try { await dl.save({ filename: file, data: blob }); return; }
     catch (e) { showPreview(blob, "No se ha descargado. Mantén pulsada la imagen o usa el botón derecho para guardarla."); return; }
@@ -589,4 +648,4 @@ $("dlgClose").onclick = () => $("preview").close();
 
 /* ---------- arranque ---------- */
 drawOpts();
-if (Array.isArray(S.manual)) { items = S.manual; refresh(); } else { regen(); refresh(); }
+load(); refresh();
