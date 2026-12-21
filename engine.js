@@ -35,6 +35,8 @@ const SETUPS = {
   u: "Forma de U", imperial: "Imperial", coctel: "Cóctel"
 };
 const STOCK = { r180: 20, r200: 11, board: 78, green: 245, white: 183, cocktail: 25 };
+/* montajes reales confirmados por Rodrigo: redondas más juntas que en Terra (4 mesas en el Studio 3) */
+const ROUND_ROOM = { s3: { gap: 105, wall: 55, minGap: 100, minWall: 50, opt: 32, max: 40 } };
 const HOUSE = { "1": 80, "2": 80, "3": 80, "12": 160, "23": 160, "123": 250 };
 const HOUSE_MAX = { "123": 280 };
 
@@ -198,7 +200,8 @@ function roundSlots(f, ex, d, gap, wall) {
 function buildRounds(cfg, f, ex, N, tight) {
   const cab = cfg.setup === "cabaret";
   const per = cab ? { r180: cfg.cabPax, r200: cfg.cabPax } : { r180: cfg.p180 || 10, r200: cfg.p200 || 12 };
-  const gap = tight ? 137 : 160, wall = tight ? 85 : 90;
+  const own = ROUND_ROOM[cfg.room];
+  const gap = own ? own.gap : tight ? 137 : 160, wall = own ? own.wall : tight ? 85 : 90;
   let best = null, done = false;
   /* con mesas de 200 la rejilla se calcula para la grande: nunca se incumple el paso */
   {
@@ -443,6 +446,7 @@ function capacity(cfg) {
     max = Math.max(max, opt);
     /* en cena (gala, cabaret) el verde llega hasta donde no hay que mezclar sillas */
     if (cfg.setup === "gala" || cfg.setup === "cabaret") opt = Math.min(opt, STOCK[chair] - headN);
+    if (cfg.setup === "gala" && ROUND_ROOM[cfg.room]) { opt = Math.min(opt, ROUND_ROOM[cfg.room].opt); max = Math.min(max, ROUND_ROOM[cfg.room].max); }
     if (cfg.setup === "gala") {
       if (HOUSE[cfg.room]) opt = Math.min(opt, HOUSE[cfg.room]);
       if (HOUSE_MAX[cfg.room]) max = Math.min(max, HOUSE_MAX[cfg.room]);
@@ -468,4 +472,4 @@ function count(items, chair = "green") {
   c[other] = c.chairs - c[chair];
   return c;
 }
-if (typeof module !== "undefined") module.exports = { build, capacity, count, seated, ROOMS, SETUPS, PER, STUDIOS, bounds, TERRACE, netArea, overFixed, slant, extrasOnly };
+if (typeof module !== "undefined") module.exports = { build, capacity, count, seated, ROOMS, SETUPS, PER, STUDIOS, bounds, TERRACE, netArea, overFixed, slant, extrasOnly, ROUND_ROOM };

@@ -180,7 +180,8 @@ function roomLayer(room) {
 
 /* ---------- comprobaciones ---------- */
 function checks() {
-  const flags = items.map(() => 0), msgs = new Set(), b = bounds(S.room);
+  const flags = items.map(() => 0), msgs = new Set(), b = bounds(S.room), own = ROUND_ROOM[S.room];
+  const minWall = own ? own.minWall : 80, minGap = own ? own.minGap : 135, okGap = own ? own.minGap : 158;
   const flag = (i, l) => flags[i] = Math.max(flags[i], l);
   const isRound = t => t.type === "r180" || t.type === "r200";
   items.forEach((a, i) => {
@@ -190,15 +191,15 @@ function checks() {
     if (isRound(a)) {
       const r = a.type === "r200" ? 100 : 90;
       const wall = Math.min(a.x - b.x0, b.x1 - a.x, a.y - slant(S.room) * a.x / b.x1, b.y1 + slant(S.room) - a.y) - r;
-      if (!up && wall < 80) { flag(i, 1); msgs.add("Alguna mesa queda a menos de 80 cm de la pared."); }
+      if (!up && wall < minWall) { flag(i, 1); msgs.add(`Alguna mesa queda a menos de ${minWall} cm de la pared.`); }
       const n = a.seats.length, big = a.type === "r200", std = PER[S.chair][big ? "p200" : "p180"], top = big ? 14 : 12;
       if (n > top) { flag(i, 2); msgs.add(`Una redonda supera las ${top} sillas.`); }
       else if (n > std) { flag(i, 1); msgs.add(big ? `Redondas de 200 con más de ${std}: van muy justas.` : `Redondas de 180 con más de ${std}: van justas.`); }
       items.forEach((c, j) => {
         if (j <= i || !isRound(c) || onStage(c) !== up) return;
         const gap = Math.hypot(a.x - c.x, a.y - c.y) - r - (c.type === "r200" ? 100 : 90);
-        if (gap < 135) { flag(i, 2); flag(j, 2); msgs.add("Mesas a menos de 137 cm entre sí (en rojo)."); }
-        else if (gap < 158) { flag(i, 1); flag(j, 1); msgs.add("Mesas entre 137 y 160 cm: paso justo (en ámbar)."); }
+        if (gap < minGap) { flag(i, 2); flag(j, 2); msgs.add(`Mesas a menos de ${own ? minGap : 137} cm entre sí (en rojo).`); }
+        else if (gap < okGap) { flag(i, 1); flag(j, 1); msgs.add("Mesas entre 137 y 160 cm: paso justo (en ámbar)."); }
       });
     }
   });
@@ -401,6 +402,11 @@ function place(it) {
   const ok = (x, y) => x - w >= 0 && x + w <= b.x1 && x - w >= b.x0 && y - h >= top * x / b.x1 && y + h <= b.y1 + top
     && !(isTerrace(S.room) && TERRACE.fixed.some(o => x + w > o.x0 && x - w < o.x1 && y + h > o.y0 && y - h < o.y1))
     && !items.some(o => { const [ow, oh] = half(o); return Math.abs(x - o.x) < w + ow && Math.abs(y - o.y) < h + oh; });
+  if (ROUND_ROOM[S.room] && it.type === "r180") { /* primero, las posiciones del montaje real */
+    const free = build({ ...cfg(), setup: "gala", extras: {}, p180: 10 }, 40, false)
+      .find(s => s.type === "r180" && !items.some(o => Math.hypot(o.x - s.x, o.y - s.y) < 180));
+    if (free) { it.x = free.x; it.y = free.y; return; }
+  }
   if (ok(it.x, it.y)) return;
   let best = null;
   for (let x = b.x0; x <= b.x1; x += 20) for (let y = 0; y <= b.y1 + top; y += 20) {
