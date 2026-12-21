@@ -130,3 +130,6 @@ dialog img{width:100%;display:block;border:1px solid var(--line)}
 .dims{display:flex;align-items:center;gap:8px}
 .dims input{width:70px;padding:6px 8px;border-radius:8px;border:0;font:inherit}
 .legend em{font-style:normal}
+.setups button:disabled{opacity:.3;cursor:not-allowed}
+#caps th,#caps td{padding-left:6px;padding-right:6px;white-space:nowrap}
+.capwrap{max-width:min(1240px,96vw)}

@@ -4,7 +4,26 @@ const SEG = { 3: [0, 808], 2: [808, 1652], 1: [1652, 2450] };
 const ROOMS = {
   "1": "Terra 1", "2": "Terra 2", "3": "Terra 3",
   "12": "Terra 1 + 2", "23": "Terra 2 + 3", "123": "Terra 1 + 2 + 3",
-  s1: "Studio 1", s2: "Studio 2", s3: "Studio 3"
+  s1: "Studio 1", s2: "Studio 2", s3: "Studio 3", tz: "Terraza"
+};
+/* Terraza contigua a Terra 3 (su pared derecha). cm, estimados a escala sobre el plano del hotel (±1 m). */
+const TERRACE = { x: 2350, y: 2070, fixed: [
+  { k: "planter", x0: 0, x1: 2350, y0: 0, y1: 360 },
+  { k: "planter", x0: 370, x1: 1600, y0: 360, y1: 605 },
+  { k: "square", x0: 580, x1: 940, y0: 750, y1: 1110 },
+  { k: "bench", x0: 0, x1: 200, y0: 690, y1: 1680 },
+  { k: "bar", x0: 465, x1: 1550, y0: 1630, y1: 2070 }
+] };
+const isTerrace = room => room === "tz";
+const isTerra = room => /^[123]+$/.test(room);
+const NOT_ON_TERRACE = ["escuela", "u"];
+const overFixed = it => TERRACE.fixed.some(o => it.x > o.x0 && it.x < o.x1 && it.y > o.y0 && it.y < o.y1);
+/* fondo que ya ocupa lo fijo en cada orientación, y zona despejada para mesas imperiales */
+const BASE_FRONT = { right: 0, left: 200, top: 605, bottom: 440 };
+const CLEAR = { x0: 960, x1: 2350, y0: 620, y1: 1620 };
+const netArea = room => {
+  if (!isTerrace(room)) { const b = bounds(room); return (b.x1 - b.x0) * b.y1 / 1e4; }
+  return (TERRACE.x * TERRACE.y - TERRACE.fixed.reduce((t, o) => t + (o.x1 - o.x0) * (o.y1 - o.y0), 0)) / 1e4;
 };
 /* Studios: cm, estimados a escala sobre plano (±30 cm), pendientes de medir. x horizontal, y vertical. */
 const STUDIOS = { s1: { x: 640, y: 590, front: "top" }, s2: { x: 640, y: 400, front: "right" }, s3: { x: 590, y: 840, front: "top" } };
@@ -19,6 +38,7 @@ const HOUSE_MAX = { "123": 280 };
 
 const DOORS = [[161, 180], [509, 180], [1102, 251], [1764, 180], [2112, 180]];
 function bounds(room) {
+  if (isTerrace(room)) return { x0: 0, x1: TERRACE.x, y0: 0, y1: TERRACE.y };
   if (isStudio(room)) return { x0: 0, x1: STUDIOS[room].x, y0: 0, y1: STUDIOS[room].y };
   const xs = room.split("").map(s => SEG[s]);
   return { x0: Math.min(...xs.map(a => a[0])), x1: Math.max(...xs.map(a => a[1])), y0: 0, y1: H };
@@ -59,8 +79,25 @@ const hits = (u, v, r, o) => {
 
 function extrasItems(cfg, f) {
   const items = [], obst = [], e = cfg.extras;
-  let front = 0, back = 0, side = 0;
+  const terr = isTerrace(cfg.room);
+  let front = terr ? BASE_FRONT[cfg.front] : 0, back = 0, side = 0;
+  if (terr) for (const o of TERRACE.fixed) { /* lo fijo, pasado al marco local */
+    const uv = (x, y) => ({ right: [f.D - x, y], left: [x, f.W - y], top: [y, x], bottom: [f.D - y, f.W - x] })[cfg.front];
+    const [a, b] = [uv(o.x0, o.y0), uv(o.x1, o.y1)];
+    obst.push({ u0: Math.min(a[0], b[0]), u1: Math.max(a[0], b[0]), v0: Math.min(a[1], b[1]), v1: Math.max(a[1], b[1]), fixed: true });
+  }
   const add = (type, u, v, w, h, label) => {
+    if (terr) { /* si cae sobre algo fijo o sobre otro extra, se busca el hueco más cercano */
+      const free = (a, b) => a - h / 2 >= 0 && a + h / 2 <= f.D && b - w / 2 >= 0 && b + w / 2 <= f.W && !obst.some(o => a + h / 2 > o.u0 && a - h / 2 < o.u1 && b + w / 2 > o.v0 && b - w / 2 < o.v1);
+      if (!free(u, v)) {
+        let best = null;
+        for (let a = h / 2; a <= f.D - h / 2; a += 25) for (let b = w / 2; b <= f.W - w / 2; b += 25) {
+          const d = Math.hypot(a - u, b - v);
+          if ((!best || d < best.d) && free(a, b)) best = { a, b, d };
+        }
+        if (best) { u = best.a; v = best.b; }
+      }
+    }
     const p = f.pt(u, v);
     items.push(item(type, p, { w, h, rot: f.face % 180, label }));
     obst.push({ u0: u - h / 2, u1: u + h / 2, v0: v - w / 2, v1: v + w / 2 });
@@ -68,8 +105,8 @@ function extrasItems(cfg, f) {
   const size = (w, d, dw, dd) => [Math.min((w || dw) * 100, f.W), Math.min((d || dd) * 100, f.D)];
   if (e.stage) {
     const [w, d] = size(cfg.stageW, cfg.stageD, 4, 2);
-    add("stage", d / 2, f.W / 2, w, d, "Escenario");
-    front = d;
+    add("stage", front + d / 2, f.W / 2, w, d, "Escenario");
+    front += d;
   }
   if (e.head && cfg.setup !== "imperial") {
     const at = front;
@@ -110,25 +147,28 @@ function extrasItems(cfg, f) {
       if (!left) break;
       const p = f.pt(u, v);
       const taken = obst.some(o => u + h / 2 > o.u0 - 20 && u - h / 2 < o.u1 + 20 && v + w / 2 > o.v0 - 20 && v - w / 2 < o.v1 + 20);
-      const door = !isStudio(cfg.room) && (p.y < 100 || p.y > H - 100) && DOORS.some(([x, dw]) => p.x + 90 > x && p.x - 90 < x + dw);
-      const stage = !isStudio(cfg.room) && p.x > 2350 && ((p.y + 90 > 360 && p.y - 90 < 1160) || (p.y + 90 > 154 && p.y - 90 < 250));
+      const door = isTerra(cfg.room) && (p.y < 100 || p.y > H - 100) && DOORS.some(([x, dw]) => p.x + 90 > x && p.x - 90 < x + dw);
+      const stage = isTerra(cfg.room) && p.x > 2350 && ((p.y + 90 > 360 && p.y - 90 < 1160) || (p.y + 90 > 154 && p.y - 90 < 250));
       if (taken || door || stage || u - h / 2 < 100) continue;
       add("drink", u, v, w, h, "Bebidas"); left--;
     }
     back = Math.max(back, 110);
   }
-  return { items, obst, front, back, side };
+  /* al aire libre las redondas aprovechan los laterales del escenario y la pista */
+  const roundFront = terr && !e.head ? BASE_FRONT[cfg.front] : front;
+  return { items, obst, front, roundFront, back, side };
 }
 function gueridons(cfg, f) {
   if (!cfg.extras.gueridon) return [];
   return [[40, 40], [40, f.W - 40], [f.D - 40, 40], [f.D - 40, f.W - 40]]
-    .map(([u, v]) => item("gueridon", f.pt(u, v), { w: 60, h: 60, label: "G" }));
+    .map(([u, v]) => item("gueridon", f.pt(u, v), { w: 60, h: 60, label: "G" }))
+    .filter(i => !isTerrace(cfg.room) || !overFixed(i));
 }
 
 /* posiciones para mesas redondas: rejilla y tresbolillo, se queda con la mayor */
 function roundSlots(f, ex, d, gap, wall) {
   const p = d + gap, m = wall + d / 2;
-  const u0 = Math.max(m, ex.front + d / 2 + 30), u1 = f.D - Math.max(m, ex.back + d / 2);
+  const u0 = Math.max(m, ex.roundFront + d / 2 + 30), u1 = f.D - Math.max(m, ex.back + d / 2);
   const v0 = m + ex.side, v1 = f.W - m - ex.side;
   if (u1 < u0 || v1 < v0) return [];
   const spread = (a, b, n) => n === 1 ? [(a + b) / 2] : Array.from({ length: n }, (_, i) => a + (b - a) * i / (n - 1));
@@ -297,7 +337,9 @@ function buildU(cfg, f, ex, N, tight) {
 function buildImperial(cfg, f, ex, N, tight, room, front) {
   const wide = cfg.wide, tw = wide * 45;
   let b = bounds(room);
-  if (ex.front) { /* descontar escenario o pista del frente */
+  if (isTerrace(room)) { /* mesas largas solo en la zona despejada */
+    const c = CLEAR; b = { x0: c.x0, x1: c.x1, y0: c.y0, y1: c.y1 };
+  } else if (ex.front) { /* descontar escenario o pista del frente */
     const fr = frame(room, front), p = fr.pt(ex.front, 0), q = fr.pt(fr.D, fr.W);
     b = { x0: Math.min(p.x, q.x), x1: Math.max(p.x, q.x), y0: Math.min(p.y, q.y), y1: Math.max(p.y, q.y) };
   }
@@ -362,6 +404,7 @@ const seated = items => items.filter(i => !i.head).reduce((s, i) => s + i.seats.
 function build(cfg, N, tight) {
   const front = cfg.front, f = frame(cfg.room, front), ex = extrasItems(cfg, f);
   const fn = { gala: buildRounds, cabaret: buildRounds, teatro: buildTheatre, escuela: buildSchool, u: buildU, imperial: buildImperial, coctel: buildCocktail }[cfg.setup];
+  if (isTerrace(cfg.room) && NOT_ON_TERRACE.includes(cfg.setup)) return [];
   const main = fn(cfg, f, ex, N, tight, cfg.room, front);
   return ex.items.concat(main, gueridons(cfg, f));
 }
@@ -378,7 +421,7 @@ function capacity(cfg) {
   if (memo.has(key)) return memo.get(key);
   let opt, max, geo;
   if (cfg.setup === "coctel") {
-    const b = bounds(cfg.room), m2 = (b.x1 - b.x0) * b.y1 / 1e4;
+    const m2 = netArea(cfg.room);
     geo = opt = Math.floor(m2 / 1.2); max = Math.floor(m2);
   } else {
     const headN = cfg.extras.head && cfg.setup !== "imperial" ? (cfg.headPax || 6) : 0;
@@ -413,4 +456,4 @@ function count(items, chair = "green") {
   c[other] = c.chairs - c[chair];
   return c;
 }
-if (typeof module !== "undefined") module.exports = { build, capacity, count, seated, ROOMS, SETUPS, PER, STUDIOS, bounds };
+if (typeof module !== "undefined") module.exports = { build, capacity, count, seated, ROOMS, SETUPS, PER, STUDIOS, bounds, TERRACE, netArea, overFixed };

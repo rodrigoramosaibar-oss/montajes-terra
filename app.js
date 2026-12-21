@@ -21,18 +21,21 @@ const ICONS = {
 };
 const cfg = () => ({ room: S.room, setup: S.setup, front: S.front, extras: S.extras, headPax: S.headPax, cabPax: S.cabPax, p180: S.p180, p200: S.p200, wide: S.wide, drinks: S.drinks, chair: S.chair, stageW: S.stageW, stageD: S.stageD, danceW: S.danceW, danceD: S.danceD });
 /* Terra y Studios guardan cada uno sus extras, comensales y orientación */
-const group = room => isStudio(room) ? "studio" : "terra";
-const memory = g => g === group(S.room) ? S : S.mem[g] || (g === "studio" ? { extras: {}, pax: 12, front: "right" } : { extras: { bar: true, gueridon: true }, pax: 250, front: "right" });
-const cfgFor = (room, setup) => ({ ...cfg(), room, setup, extras: memory(group(room)).extras, front: isStudio(room) ? STUDIOS[room].front : memory("terra").front, ...PER[S.chair] });
+const group = room => isStudio(room) ? "studio" : isTerrace(room) ? "terrace" : "terra";
+const DEFAULTS = { studio: { extras: {}, pax: 12, front: "right" }, terrace: { extras: {}, pax: 100, front: "right" }, terra: { extras: { bar: true, gueridon: true }, pax: 250, front: "right" } };
+const FIRST = { studio: "imperial", terrace: "coctel" };
+const memory = g => g === group(S.room) ? S : S.mem[g] || DEFAULTS[g];
+const cfgFor = (room, setup) => ({ ...cfg(), room, setup, extras: memory(group(room)).extras, front: isStudio(room) ? STUDIOS[room].front : memory(group(room)).front, ...PER[S.chair] });
 function goRoom(room) {
   if (group(room) !== group(S.room)) {
-    const first = group(room) === "studio" && !S.mem.studio, next = memory(group(room));
+    const first = !S.mem[group(room)] && FIRST[group(room)], next = memory(group(room));
     S.mem[group(S.room)] = { extras: S.extras, pax: S.pax, front: S.front };
     Object.assign(S, { extras: { ...next.extras }, pax: next.pax, front: next.front });
-    if (first) S.setup = "imperial"; /* así se montan normalmente los Studios */
+    if (first) S.setup = first; /* montaje habitual de ese espacio */
   }
   S.room = room;
   if (isStudio(room)) S.front = STUDIOS[room].front;
+  if (isTerrace(room) && NOT_ON_TERRACE.includes(S.setup)) S.setup = "coctel";
 }
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
 const esc = t => String(t).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
@@ -91,8 +94,8 @@ function drawItem(it, idx, num, greenLeft, flag, sel) {
 
 /* encuadre del plano: el de Terra es fijo; los Studios se centran con la misma proporción */
 function viewBox(room) {
-  if (!isStudio(room)) return "-110 -240 3010 1930";
-  const { x, y } = STUDIOS[room], w = Math.max(x + 260, (y + 260) * 1.56), h = w / 1.56;
+  if (isTerra(room)) return "-110 -240 3010 1930";
+  const { x, y } = isStudio(room) ? STUDIOS[room] : TERRACE, w = Math.max(x + 260, (y + 260) * 1.56), h = w / 1.56;
   return `${(x - w) / 2} ${(y - h) / 2 - 20} ${w} ${h}`;
 }
 const STUDIO_PLAN = { /* puertas, ventanas y pantalla según plano */
@@ -107,10 +110,27 @@ function studioLayer(room) {
     + (p.note ? `<rect x="300" y="${y - 35}" width="105" height="30" fill="#d9dfdb"/>` + txt(352, y - 19, p.note, 22, "#14302a") : "")
     + txt(x / 2, -55, `${ROOMS[room]}   ${metres(x)} × ${metres(y)} m`, 34, "#14302a", 'font-weight="800"');
 }
+function terraceLayer() {
+  const { x, y, fixed } = TERRACE;
+  let g = `<rect width="${x}" height="${y}" fill="#f3efe4"/><rect width="${x}" height="${y}" fill="url(#grid)"/>`;
+  for (const o of fixed) {
+    const w = o.x1 - o.x0, h = o.y1 - o.y0, fill = { planter: "#cfdcc4", square: "#cfdcc4", bench: "#d9d2c0", bar: "#e3dccb" }[o.k];
+    g += `<rect x="${o.x0}" y="${o.y0}" width="${w}" height="${h}" fill="${fill}"/>`;
+    if (o.k === "square") g += `<rect x="${o.x0}" y="${o.y0}" width="${w}" height="${h}" fill="none" stroke="#8a9a7c" stroke-width="14"/><circle cx="${o.x0 + w / 2}" cy="${o.y0 + h / 2}" r="70" fill="#8fa97c"/>`;
+    if (o.k === "bench") g += `<path d="M${o.x0 + 40} ${o.y0}V${o.y1}M0 ${o.y0 + h / 3}H${o.x1}M0 ${o.y0 + 2 * h / 3}H${o.x1}" stroke="#a59d88" stroke-width="8" fill="none"/>`;
+  }
+  g += `<rect x="465" y="1630" width="1085" height="440" fill="none" stroke="#14302a" stroke-width="12"/><path d="M680 1930V1750H1340V1930" fill="none" stroke="#14302a" stroke-width="65"/>`;
+  g += txt(1010, 1686, "Barra fija", 52, "#14302a", 'font-weight="700"') + txt(1175, 200, "Jardinera", 52, "#4d6232", 'font-weight="700"');
+  g += `<path d="M0 0H${x}V${y}H0Z" fill="none" stroke="#14302a" stroke-width="12"/>`;
+  g += `<path d="M${x} 360V605M${x} 830V1080M${x} 1310V1550M${x} 1820V2030" stroke="#b9863f" stroke-width="30"/>`;
+  g += txt(x + 70, y / 2, "Fachada Terra 3", 52, "#73827c", `transform="rotate(90 ${x + 70} ${y / 2})"`);
+  return g + txt(x / 2, -70, `Terraza   ≈ ${metres(x)} × ${metres(y)} m`, 64, "#14302a", 'font-weight="800"');
+}
 function roomLayer(room) {
   const inRoom = k => room.includes(k);
   let g = `<defs><pattern id="grid" width="100" height="100" patternUnits="userSpaceOnUse"><path d="M100 0H0V100" fill="none" stroke="#e4e1d6" stroke-width="2"/></pattern><pattern id="parquet" width="60" height="60" patternUnits="userSpaceOnUse"><rect width="60" height="60" fill="#e9d2a8"/><path d="M0 0H60M0 30H60M30 0V30M0 30V60" stroke="#c9a96f" stroke-width="3" fill="none"/></pattern></defs>`;
   if (isStudio(room)) return g + studioLayer(room);
+  if (isTerrace(room)) return g + terraceLayer();
   g += `<rect x="0" y="-150" width="2450" height="140" fill="#e9ede9"/><rect x="0" y="1530" width="2450" height="140" fill="#e9ede9"/>`;
   g += txt(75, -95, "Galería", 34, "#73827c") + txt(75, 1615, "Galería", 34, "#73827c");
   const names = { 1: "Terra 1", 2: "Terra 2", 3: "Terra 3" };
@@ -148,6 +168,7 @@ function checks() {
   const flag = (i, l) => flags[i] = Math.max(flags[i], l);
   const isRound = t => t.type === "r180" || t.type === "r200";
   items.forEach((a, i) => {
+    if (isTerrace(S.room) && overFixed(a)) { flag(i, 2); msgs.add("Hay muebles sobre la jardinera, la barra u otro elemento fijo."); }
     const up = hasStage() && onStage(a);
     if (!up && (a.x < b.x0 || a.x > b.x1 || a.y < 0 || a.y > b.y1)) { flag(i, 2); msgs.add("Hay muebles fuera de la sala."); }
     if (isRound(a)) {
@@ -173,7 +194,7 @@ const RELATED = { gala: ["imperial"], cabaret: ["gala"], teatro: [], escuela: ["
 function alternatives() {
   const find = (setups, key) => {
     const out = [];
-    for (const s of setups) for (const r of isStudio(S.room) ? ["s1", "s2", "s3", "1", "2", "3"] : ["1", "2", "3", "12", "23", "123"]) {
+    for (const s of setups) for (const r of isTerrace(S.room) ? ["tz", "123"] : isStudio(S.room) ? ["s1", "s2", "s3", "1", "2", "3"] : ["1", "2", "3", "12", "23", "123"]) {
       if (out.length === 2 || (r === S.room && s === S.setup)) continue;
       const c = cfgFor(r, s);
       if (capacity(c)[key] < S.pax) continue;
@@ -193,7 +214,7 @@ function alternatives() {
 /* ---------- render ---------- */
 /* ---------- escenario: lo que se pone encima se conserva al recalcular ---------- */
 const onStage = it => it.x > 2450 && it.x < 2880 && it.y > 360 && it.y < 1160;
-const hasStage = () => !isStudio(S.room) && S.room.includes("1");
+const hasStage = () => isTerra(S.room) && S.room.includes("1");
 function syncStage() {
   if (!hasStage()) return;
   items.forEach(it => { /* un tablero en el escenario es presidencia: no cuenta en los comensales */
@@ -242,15 +263,15 @@ function refresh() {
   const cap = capacity(cfg()), c = count(items, S.chair), chk = checks();
   const headPax = items.filter(i => i.head).reduce((s, i) => s + i.seats.length, 0);
   const placed = S.setup === "coctel" ? S.pax : seated(items);
-  document.querySelectorAll("#rooms button, #studios button").forEach(b => b.setAttribute("aria-pressed", isStudio(b.dataset.k) || isStudio(S.room) ? S.room === b.dataset.k : S.room.includes(b.dataset.k)));
-  document.querySelectorAll("#setups button").forEach(b => b.setAttribute("aria-pressed", b.dataset.k === S.setup));
+  document.querySelectorAll("#rooms button, #studios button, #terrace button").forEach(b => b.setAttribute("aria-pressed", !isTerra(b.dataset.k) || !isTerra(S.room) ? S.room === b.dataset.k : S.room.includes(b.dataset.k)));
+  document.querySelectorAll("#setups button").forEach(b => { b.setAttribute("aria-pressed", b.dataset.k === S.setup); b.disabled = isTerrace(S.room) && NOT_ON_TERRACE.includes(b.dataset.k); });
   document.querySelectorAll("#extras button").forEach(b => { b.setAttribute("aria-pressed", !!S.extras[b.dataset.k]); b.hidden = b.dataset.k === "head" && S.setup === "imperial"; });
   const bb = bounds(S.room);
   $("addAt").hidden = !hasStage();
-  $("doorLeg").textContent = isStudio(S.room) ? "Puerta" : "Puerta de servicio";
+  $("doorLeg").textContent = isStudio(S.room) ? "Puerta" : isTerrace(S.room) ? "Puertas a Terra 3" : "Puerta de servicio";
   $("dragHint").textContent = "Arrastra cualquier mueble para recolocarlo" + (hasStage() ? ", también al escenario" : "");
   $("roomInfo").textContent = `${ROOMS[S.room]}: ${((bb.x1 - bb.x0) / 100).toFixed(2).replace(".", ",")} × ${(bb.y1 / 100).toFixed(2).replace(".", ",")} m, ${Math.round((bb.x1 - bb.x0) * bb.y1 / 1e4)} m²`;
-  const sides = isStudio(S.room) ? ["Pared derecha", "Pared izquierda", "Pared superior del plano", "Pared inferior del plano"] : ["Escenario / pantalla (lado Terra 1)", "Pared de ventanas (lado Terra 3)", "Galería superior del plano", "Galería inferior del plano"];
+  const sides = isTerrace(S.room) ? ["Fachada de Terra 3", "Lado de la bancada", "Jardinera", "Barra fija"] : isStudio(S.room) ? ["Pared derecha", "Pared izquierda", "Pared superior del plano", "Pared inferior del plano"] : ["Escenario / pantalla (lado Terra 1)", "Pared de ventanas (lado Terra 3)", "Galería superior del plano", "Galería inferior del plano"];
   [...$("front").options].forEach((o, i) => o.textContent = sides[i] + (isStudio(S.room) && o.value === STUDIOS[S.room].front ? " (pantalla)" : ""));
   if (document.activeElement !== $("pax")) $("pax").value = S.pax;
   $("front").value = S.front;
@@ -279,6 +300,7 @@ function refresh() {
   if (!S.manual && ["teatro", "escuela"].includes(S.setup) && placed > S.pax) notes.push(`Se montan ${placed} para que los dos lados del pasillo queden iguales.`);
   chk.msgs.forEach(t => notes.push(t));
   if (chk.flags.includes(2)) level = 2; else if (chk.flags.includes(1)) level = Math.max(level, 1);
+  if (isTerrace(S.room)) notes.push("Exterior: medidas estimadas (±1 m). Necesita plan de lluvia y confirmar aforo y horario de música.");
   if (isStudio(S.room)) notes.push("Medidas del Studio estimadas sobre plano (±30 cm): confirmar antes de vender al límite.");
   for (const [k, label, w, d] of [["stage", "El escenario", S.stageW, S.stageD], ["dance", "La pista", S.danceW, S.danceD]]) {
     const f = frame(S.room, S.front);
@@ -311,6 +333,10 @@ function refresh() {
     imperial: ["60 cm por comensal", S.wide === 4 ? "4 tableros de ancho, con cabeceras" : "2 tableros de ancho, sin cabeceras"],
     coctel: ["Óptimo 1,2 m² por persona, máximo 1 m²", "Una mesa por cada 12 personas (tope 25)"]
   };
+  if (isTerrace(S.room)) Object.assign(R, {
+    coctel: [`Superficie útil ≈ ${Math.round(netArea("tz"))} m² (sin lo fijo)`, "Óptimo 1,2 m² por persona, máximo 1 m²", "Una mesa por cada 12 personas (tope 25)"],
+    imperial: ["60 cm por comensal", "Solo en la zona despejada junto a la fachada de Terra"]
+  });
   if (isStudio(S.room)) Object.assign(R, {
     teatro: ["Lados del pasillo simétricos", "55 cm por silla, 90 cm entre filas", "Pasillo de 90 cm (mínimo 70)", "Laterales de 40 cm (mínimo 30)"],
     escuela: ["3 pax por tablero", "150 cm entre filas (mínimo 135)", "Laterales de 60 cm (mínimo 20)"]
@@ -338,7 +364,7 @@ for (const k of ["3", "2", "1"]) {
   const b = document.createElement("button"); b.dataset.k = k;
   b.innerHTML = `Terra ${k}<small>${{ 1: 121, 2: 128, 3: 123 }[k]} m²</small>`;
   b.onclick = () => {
-    if (isStudio(S.room)) { goRoom(k); change(); return; }
+    if (!isTerra(S.room)) { goRoom(k); change(); return; }
     let set = new Set(S.room.split(""));
     if (set.has(k)) set.delete(k); else set.add(k);
     let r = [...set].sort().join("");
@@ -347,6 +373,12 @@ for (const k of ["3", "2", "1"]) {
     goRoom(r); change();
   };
   $("rooms").appendChild(b);
+}
+{
+  const b = document.createElement("button"); b.dataset.k = "tz";
+  b.innerHTML = `Terraza<small>≈ ${Math.round(netArea("tz"))} m² útiles</small>`;
+  b.onclick = () => { goRoom("tz"); change(); };
+  $("terrace").appendChild(b);
 }
 for (const k of Object.keys(STUDIOS)) {
   const b = document.createElement("button"); b.dataset.k = k;
@@ -481,10 +513,11 @@ $("add").onchange = e => {
 
 /* ---------- tabla de aforos ---------- */
 function drawCaps() {
-  const keys = ["1", "2", "3", "12", "23", "123", "s1", "s2", "s3"];
+  const keys = ["1", "2", "3", "12", "23", "123", "s1", "s2", "s3", "tz"];
   let h = `<thead><tr><th>Montaje</th>${keys.map(k => `<th>${ROOMS[k]}</th>`).join("")}</tr></thead><tbody>`;
   for (const [s, name] of Object.entries(SETUPS)) {
     h += `<tr><th scope="row">${name}</th>` + keys.map(k => {
+      if (isTerrace(k) && NOT_ON_TERRACE.includes(s)) return "<td>—</td>";
       const c = capacity(cfgFor(k, s));
       return `<td><button data-r="${k}" data-s="${s}" aria-label="${name}, ${ROOMS[k]}: óptimo ${c.opt}, máximo ${c.max}"><b>${c.opt}</b> / <span>${c.max}</span></button></td>`;
     }).join("") + "</tr>";
@@ -538,7 +571,7 @@ $("export").onclick = async () => {
   selected = null; refresh();
   let blob;
   try { blob = await makePNG(); } catch (e) { $("status").innerHTML = "<strong>No se pudo crear la imagen</strong><p>Recarga la página y vuelve a exportar.</p>"; return; }
-  const file = `montaje-${S.setup}-${isStudio(S.room) ? "studio-" + S.room[1] : "terra-" + S.room}-${S.pax}pax.png`;
+  const file = `montaje-${S.setup}-${isStudio(S.room) ? "studio-" + S.room[1] : isTerrace(S.room) ? "terraza" : "terra-" + S.room}-${S.pax}pax.png`;
   if (dl) {
     try { await dl.save({ filename: file, data: blob }); return; }
     catch (e) { showPreview(blob, "No se ha descargado. Mantén pulsada la imagen o usa el botón derecho para guardarla."); return; }
