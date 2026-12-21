@@ -3,8 +3,12 @@ const H = 1520;
 const SEG = { 3: [0, 808], 2: [808, 1652], 1: [1652, 2450] };
 const ROOMS = {
   "1": "Terra 1", "2": "Terra 2", "3": "Terra 3",
-  "12": "Terra 1 + 2", "23": "Terra 2 + 3", "123": "Terra 1 + 2 + 3"
+  "12": "Terra 1 + 2", "23": "Terra 2 + 3", "123": "Terra 1 + 2 + 3",
+  s1: "Studio 1", s2: "Studio 2", s3: "Studio 3"
 };
+/* Studios: cm, estimados a escala sobre plano (±30 cm), pendientes de medir. x horizontal, y vertical. */
+const STUDIOS = { s1: { x: 640, y: 590, front: "top" }, s2: { x: 640, y: 400, front: "right" }, s3: { x: 590, y: 840, front: "top" } };
+const isStudio = room => room in STUDIOS;
 const SETUPS = {
   gala: "Gala", cabaret: "Cabaret", teatro: "Teatro", escuela: "Escuela",
   u: "Forma de U", imperial: "Imperial", coctel: "Cóctel"
@@ -15,12 +19,13 @@ const HOUSE_MAX = { "123": 280 };
 
 const DOORS = [[161, 180], [509, 180], [1102, 251], [1764, 180], [2112, 180]];
 function bounds(room) {
+  if (isStudio(room)) return { x0: 0, x1: STUDIOS[room].x, y0: 0, y1: STUDIOS[room].y };
   const xs = room.split("").map(s => SEG[s]);
   return { x0: Math.min(...xs.map(a => a[0])), x1: Math.max(...xs.map(a => a[1])), y0: 0, y1: H };
 }
 /* marco local: u = distancia a la pared frontal, v = lateral */
 function frame(room, front) {
-  const b = bounds(room), w = b.x1 - b.x0;
+  const b = bounds(room), w = b.x1 - b.x0, H = b.y1;
   const horiz = front === "right" || front === "left";
   return {
     D: horiz ? w : H, W: horiz ? H : w,
@@ -60,23 +65,32 @@ function extrasItems(cfg, f) {
     items.push(item(type, p, { w, h, rot: f.face % 180, label }));
     obst.push({ u0: u - h / 2, u1: u + h / 2, v0: v - w / 2, v1: v + w / 2 });
   };
+  const size = (w, d, dw, dd) => [Math.min((w || dw) * 100, f.W), Math.min((d || dd) * 100, f.D)];
+  if (e.stage) {
+    const [w, d] = size(cfg.stageW, cfg.stageD, 4, 2);
+    add("stage", d / 2, f.W / 2, w, d, "Escenario");
+    front = d;
+  }
   if (e.head && cfg.setup !== "imperial") {
+    const at = front;
     const n = Math.max(1, Math.ceil((cfg.headPax || 6) / 3));
     const w = n * 180;
     for (let i = 0; i < n; i++) {
       const v = f.W / 2 - w / 2 + 90 + i * 180;
-      const p = f.pt(150, v);
+      const p = f.pt(at + 150, v);
       const seats = Math.min(3, (cfg.headPax || 6) - i * 3);
       items.push(item("board", p, { rot: f.face, head: true, seats: Array.from({ length: seats }, (_, k) => ({ x: (k - (seats - 1) / 2) * 60, y: -52, a: 180 })) }));
       /* la presidencia mira a la sala: sillas entre la mesa y la pared */
       items[items.length - 1].seats.forEach(s => { s.y = -52; s.a = 0; });
     }
-    obst.push({ u0: 0, u1: 230, v0: f.W / 2 - w / 2, v1: f.W / 2 + w / 2 });
-    front = 280;
+    obst.push({ u0: at, u1: at + 230, v0: f.W / 2 - w / 2, v1: f.W / 2 + w / 2 });
+    front = at + 280;
   }
   if (e.dance) {
-    const s = Math.min(500, f.W - 300);
-    add("dance", front + 80 + s / 2, f.W / 2, s, s, "Pista");
+    const def = Math.max(2, Math.min(5, (f.W - 300) / 100));
+    const [w, d] = size(cfg.danceW, cfg.danceD, def, def);
+    add("dance", Math.min(front + 80 + d / 2, f.D - d / 2), f.W / 2, w, d, "Pista");
+    front += 80 + d;
   }
   if (e.dj) add("dj", 80, f.W - 190, 180, 80, "DJ");
   if (e.bar) { add("bar", f.D - 45, f.W / 2, 400, 70, "Barra"); back = 110; }
@@ -96,8 +110,8 @@ function extrasItems(cfg, f) {
       if (!left) break;
       const p = f.pt(u, v);
       const taken = obst.some(o => u + h / 2 > o.u0 - 20 && u - h / 2 < o.u1 + 20 && v + w / 2 > o.v0 - 20 && v - w / 2 < o.v1 + 20);
-      const door = (p.y < 100 || p.y > H - 100) && DOORS.some(([x, dw]) => p.x + 90 > x && p.x - 90 < x + dw);
-      const stage = p.x > 2350 && ((p.y + 90 > 360 && p.y - 90 < 1160) || (p.y + 90 > 154 && p.y - 90 < 250));
+      const door = !isStudio(cfg.room) && (p.y < 100 || p.y > H - 100) && DOORS.some(([x, dw]) => p.x + 90 > x && p.x - 90 < x + dw);
+      const stage = !isStudio(cfg.room) && p.x > 2350 && ((p.y + 90 > 360 && p.y - 90 < 1160) || (p.y + 90 > 154 && p.y - 90 < 250));
       if (taken || door || stage || u - h / 2 < 100) continue;
       add("drink", u, v, w, h, "Bebidas"); left--;
     }
@@ -180,8 +194,9 @@ function buildRounds(cfg, f, ex, N, tight) {
 }
 
 function buildTheatre(cfg, f, ex, N, tight) {
-  const sw = tight ? 51 : 55, rp = tight ? 90 : 100, aisle = tight ? 120 : 150, wall = tight ? 90 : 100;
-  const front = Math.max(tight ? 200 : 250, ex.front + 50), back = Math.max(wall, ex.back);
+  const st = isStudio(cfg.room);
+  const sw = tight ? 51 : 55, rp = st ? (tight ? 85 : 90) : tight ? 90 : 100, aisle = st ? (tight ? 70 : 90) : tight ? 120 : 150, wall = st ? (tight ? 30 : 40) : tight ? 90 : 100;
+  const front = Math.max(st ? (tight ? 130 : 150) : tight ? 200 : 250, ex.front + 50), back = Math.max(wall, ex.back);
   const usable = f.W - 2 * (wall + ex.side);
   let blocks = 2, per = Math.floor((usable - aisle) / 2 / sw);
   while (per > 14) { blocks++; per = Math.floor((usable - (blocks - 1) * aisle) / blocks / sw); }
@@ -208,12 +223,13 @@ function buildTheatre(cfg, f, ex, N, tight) {
 }
 
 function buildSchool(cfg, f, ex, N, tight) {
-  const rp = tight ? 135 : 150, aisle = tight ? 90 : 120, wall = tight ? 80 : 100;
-  const front = Math.max(tight ? 200 : 250, ex.front + 30), back = Math.max(tight ? 40 : 70, ex.back);
+  const st = isStudio(cfg.room);
+  const rp = tight ? 135 : 150, aisle = st ? 60 : tight ? 90 : 120, wall = st ? (tight ? 20 : 60) : tight ? 80 : 100;
+  const front = Math.max(st ? (tight ? 130 : 170) : tight ? 200 : 250, ex.front + 30), back = Math.max(tight ? (st ? 20 : 40) : (st ? 40 : 70), ex.back);
   const usable = f.W - 2 * (wall + ex.side);
   /* solo repartos simétricos con pasillo: gana el de más tableros */
   const width = g => g.reduce((t, n) => t + n * 180, 0) + (g.length - 1) * aisle;
-  const groups = [[2, 2, 2], [3, 3], [2, 2], [1, 2, 1], [1, 1, 1], [1, 1]].filter(g => width(g) <= usable)
+  const groups = (st ? [[1, 1, 1], [3], [2], [1, 1], [1]] : [[2, 2, 2], [3, 3], [2, 2], [1, 2, 1], [1, 1, 1], [1, 1]]).filter(g => width(g) <= usable)
     .sort((a, b) => b.reduce((t, n) => t + n, 0) - a.reduce((t, n) => t + n, 0))[0];
   if (!groups) return [];
   const centres = []; let v = (f.W - width(groups)) / 2;
@@ -246,8 +262,9 @@ function buildSchool(cfg, f, ex, N, tight) {
 }
 
 function buildU(cfg, f, ex, N, tight) {
-  const wall = tight ? 90 : 120;
-  const front = Math.max(tight ? 180 : 250, ex.front + 40), back = Math.max(wall, ex.back);
+  const st = isStudio(cfg.room);
+  const wall = st ? (tight ? 75 : 90) : tight ? 90 : 120;
+  const front = Math.max(st ? (tight ? 130 : 150) : tight ? 180 : 250, ex.front + 40), back = Math.max(wall, ex.back);
   const sMax = Math.floor((f.D - front - back - 45) / 180);
   const bMax = Math.min(6, Math.floor((f.W - 2 * (wall + ex.side)) / 180));
   if (sMax < 1 || bMax < 2) return [];
@@ -279,7 +296,12 @@ function buildU(cfg, f, ex, N, tight) {
 
 function buildImperial(cfg, f, ex, N, tight, room, front) {
   const wide = cfg.wide, tw = wide * 45;
-  const b = bounds(room), Wx = b.x1 - b.x0;
+  let b = bounds(room);
+  if (ex.front) { /* descontar escenario o pista del frente */
+    const fr = frame(room, front), p = fr.pt(ex.front, 0), q = fr.pt(fr.D, fr.W);
+    b = { x0: Math.min(p.x, q.x), x1: Math.max(p.x, q.x), y0: Math.min(p.y, q.y), y1: Math.max(p.y, q.y) };
+  }
+  const Wx = b.x1 - b.x0, H = b.y1 - b.y0;
   /* las mesas corren por el lado largo de la sala */
   const along = Wx >= H ? "x" : "y";
   const len = along === "x" ? Wx : H, across = along === "x" ? H : Wx;
@@ -301,7 +323,7 @@ function buildImperial(cfg, f, ex, N, tight, room, front) {
     const c = across / 2 + (t - (nT - 1) / 2) * pitch;
     const cl = (len - barSide) / 2 + (along === "x" ? barSide : 0);
     const cx = along === "x" ? b.x0 + cl : b.x0 + c;
-    const cy = along === "x" ? c : cl;
+    const cy = b.y0 + (along === "x" ? c : cl);
     const L = segs * 180 + (heads ? 90 : 0);
     const w = along === "x" ? L : tw, h = along === "x" ? tw : L;
     const seats = [];
@@ -352,11 +374,11 @@ const PER = { green: { p180: 10, p200: 12 }, white: { p180: 12, p200: 13 } };
 function capacity(cfg) {
   const chair = cfg.chair === "white" ? "white" : "green";
   cfg = Object.assign({}, cfg, PER[chair]);
-  const key = JSON.stringify([cfg.room, cfg.setup, cfg.front, cfg.extras, cfg.headPax, cfg.cabPax, cfg.wide, cfg.drinks, chair]);
+  const key = JSON.stringify([cfg.room, cfg.setup, cfg.front, cfg.extras, cfg.headPax, cfg.cabPax, cfg.wide, cfg.drinks, chair, cfg.stageW, cfg.stageD, cfg.danceW, cfg.danceD]);
   if (memo.has(key)) return memo.get(key);
   let opt, max, geo;
   if (cfg.setup === "coctel") {
-    const b = bounds(cfg.room), m2 = (b.x1 - b.x0) * H / 1e4;
+    const b = bounds(cfg.room), m2 = (b.x1 - b.x0) * b.y1 / 1e4;
     geo = opt = Math.floor(m2 / 1.2); max = Math.floor(m2);
   } else {
     const headN = cfg.extras.head && cfg.setup !== "imperial" ? (cfg.headPax || 6) : 0;
@@ -367,7 +389,7 @@ function capacity(cfg) {
     /* en cena (gala, cabaret) el verde llega hasta donde no hay que mezclar sillas */
     if (cfg.setup === "gala" || cfg.setup === "cabaret") opt = Math.min(opt, STOCK[chair] - headN);
     if (cfg.setup === "gala") {
-      opt = Math.min(opt, HOUSE[cfg.room]);
+      if (HOUSE[cfg.room]) opt = Math.min(opt, HOUSE[cfg.room]);
       if (HOUSE_MAX[cfg.room]) max = Math.min(max, HOUSE_MAX[cfg.room]);
     }
   }
@@ -391,4 +413,4 @@ function count(items, chair = "green") {
   c[other] = c.chairs - c[chair];
   return c;
 }
-if (typeof module !== "undefined") module.exports = { build, capacity, count, seated, ROOMS, SETUPS, PER};
+if (typeof module !== "undefined") module.exports = { build, capacity, count, seated, ROOMS, SETUPS, PER, STUDIOS, bounds };

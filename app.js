@@ -3,12 +3,13 @@ const $ = id => document.getElementById(id);
 const KEY = "montajes-terra-v1";
 const S = { room: "123", setup: "gala", front: "right", pax: 250, headPax: 6, cabPax: 7, p180: 10, p200: 12, chair: "green", wide: 2, drinks: 2,
   extras: { bar: true, gueridon: true, head: false, dance: false, dj: false, buffet: false, tech: false },
+  stageW: 4, stageD: 2, danceW: 5, danceD: 5, mem: {},
   name: "", date: "", manual: null };
 try { const s = JSON.parse(localStorage.getItem(KEY)); if (s && ROOMS[s.room] && SETUPS[s.setup]) Object.assign(S, s); } catch (e) {}
 let items = [], selected = null;
 
-const EXTRAS = { bar: "Barra", drink: "Estación de bebida", gueridon: "Gueridones", head: "Mesa presidencial", dance: "Pista de baile", dj: "DJ", buffet: "Buffet", tech: "Mesa técnica" };
-const NAMES = { r180: "Redonda 180", r200: "Redonda 200", board: "Tablero", cocktail: "Cóctel", gueridon: "Gueridón", bar: "Barra", drink: "Estación de bebida", dance: "Pista", dj: "DJ", buffet: "Buffet", tech: "Técnica", imperial: "Imperial", row: "Fila" };
+const EXTRAS = { stage: "Escenario", bar: "Barra", drink: "Estación de bebida", gueridon: "Gueridones", head: "Mesa presidencial", dance: "Pista de baile", dj: "DJ", buffet: "Buffet", tech: "Mesa técnica" };
+const NAMES = { r180: "Redonda 180", r200: "Redonda 200", board: "Tablero", cocktail: "Cóctel", gueridon: "Gueridón", bar: "Barra", drink: "Estación de bebida", dance: "Pista", dj: "DJ", buffet: "Buffet", tech: "Técnica", stage: "Escenario", imperial: "Imperial", row: "Fila" };
 const ICONS = {
   gala: '<circle cx="9" cy="8" r="5"/><circle cx="25" cy="8" r="5"/><circle cx="17" cy="19" r="5"/>',
   cabaret: '<circle cx="17" cy="13" r="6"/><g stroke="none"><circle cx="7" cy="13" r="2.5"/><circle cx="10" cy="21" r="2.5"/><circle cx="17" cy="23" r="2.5"/><circle cx="24" cy="21" r="2.5"/><circle cx="27" cy="13" r="2.5"/></g><path d="M8 2h18" fill="none" stroke-width="2"/>',
@@ -18,13 +19,29 @@ const ICONS = {
   imperial: '<rect x="5" y="9" width="24" height="8"/><g stroke="none"><circle cx="9" cy="4" r="2"/><circle cx="17" cy="4" r="2"/><circle cx="25" cy="4" r="2"/><circle cx="9" cy="22" r="2"/><circle cx="17" cy="22" r="2"/><circle cx="25" cy="22" r="2"/></g>',
   coctel: '<g stroke="none"><circle cx="7" cy="7" r="3"/><circle cx="24" cy="6" r="3"/><circle cx="16" cy="14" r="3"/><circle cx="8" cy="21" r="3"/><circle cx="27" cy="19" r="3"/></g>'
 };
-const cfg = () => ({ room: S.room, setup: S.setup, front: S.front, extras: S.extras, headPax: S.headPax, cabPax: S.cabPax, p180: S.p180, p200: S.p200, wide: S.wide, drinks: S.drinks, chair: S.chair });
+const cfg = () => ({ room: S.room, setup: S.setup, front: S.front, extras: S.extras, headPax: S.headPax, cabPax: S.cabPax, p180: S.p180, p200: S.p200, wide: S.wide, drinks: S.drinks, chair: S.chair, stageW: S.stageW, stageD: S.stageD, danceW: S.danceW, danceD: S.danceD });
+/* Terra y Studios guardan cada uno sus extras, comensales y orientación */
+const group = room => isStudio(room) ? "studio" : "terra";
+const memory = g => g === group(S.room) ? S : S.mem[g] || (g === "studio" ? { extras: {}, pax: 12, front: "right" } : { extras: { bar: true, gueridon: true }, pax: 250, front: "right" });
+const cfgFor = (room, setup) => ({ ...cfg(), room, setup, extras: memory(group(room)).extras, front: isStudio(room) ? STUDIOS[room].front : memory("terra").front, ...PER[S.chair] });
+function goRoom(room) {
+  if (group(room) !== group(S.room)) {
+    const first = group(room) === "studio" && !S.mem.studio, next = memory(group(room));
+    S.mem[group(S.room)] = { extras: S.extras, pax: S.pax, front: S.front };
+    Object.assign(S, { extras: { ...next.extras }, pax: next.pax, front: next.front });
+    if (first) S.setup = "imperial"; /* así se montan normalmente los Studios */
+  }
+  S.room = room;
+  if (isStudio(room)) S.front = STUDIOS[room].front;
+}
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
 const esc = t => String(t).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 
 /* ---------- dibujo ---------- */
 const chair = (s, white) => `<g transform="translate(${s.x} ${s.y}) rotate(${s.a})${white ? " scale(.82 .8)" : ""}"><rect x="-21" y="-19" width="42" height="40" rx="11" fill="${white ? "#ffffff" : "#6f8a4a"}" stroke="${white ? "#63706b" : "#4d6232"}" stroke-width="3"/><rect x="-21" y="-27" width="42" height="10" rx="5" fill="${white ? "#63706b" : "#3f5229"}"/></g>`;
 const txt = (x, y, t, size, fill, extra = "") => `<text x="${x}" y="${y}" font-family="Schibsted Grotesk, sans-serif" font-size="${size}" fill="${fill}" text-anchor="middle" dominant-baseline="central" ${extra}>${esc(t)}</text>`;
+
+const metres = cm => String(+(cm / 100).toFixed(2)).replace(".", ",");
 
 function shape(it, label) {
   const w = it.w, h = it.h;
@@ -42,7 +59,11 @@ function shape(it, label) {
       return g;
     }
     case "row": return "";
-    case "dance": return `<rect x="${-w / 2}" y="${-h / 2}" width="${w}" height="${h}" fill="url(#parquet)" stroke="#8a6b3c" stroke-width="5"/>${txt(0, 0, "Pista de baile", 40, "#5d451f", 'font-weight="700"')}`;
+    case "dance": case "stage": {
+      const dance = it.type === "dance", size = Math.max(18, Math.min(40, w / 9, h / 3));
+      return `<rect x="${-w / 2}" y="${-h / 2}" width="${w}" height="${h}" fill="${dance ? "url(#parquet)" : "#2e4a3a"}" stroke="${dance ? "#8a6b3c" : "#14302a"}" stroke-width="5"/>`
+        + txt(0, -size * .6, dance ? "Pista de baile" : "Escenario", size, dance ? "#5d451f" : "#fff", 'font-weight="700"') + txt(0, size * .8, `${metres(w)} × ${metres(h)} m`, size * .8, dance ? "#5d451f" : "#fff");
+    }
     case "gueridon": return `<rect x="-30" y="-30" width="60" height="60" rx="6" fill="#fff" stroke="#14302a" stroke-width="4"/>${txt(0, 2, "G", 34, "#14302a", 'font-weight="700"')}`;
     default: {
       const fill = it.type === "buffet" ? "#d9c7a3" : "#2c574b", ink = it.type === "buffet" ? "#3d2f12" : "#fff";
@@ -68,9 +89,28 @@ function drawItem(it, idx, num, greenLeft, flag, sel) {
   return `<g class="mv" data-i="${idx}" transform="translate(${it.x} ${it.y})"><g transform="rotate(${r})"><rect x="${-hw}" y="${-hh}" width="${hw * 2}" height="${hh * 2}" fill="transparent"/>${seats}${shape(it)}${flag ? mark(flag === 2 ? "#b23a2e" : "#d08a12", "", 6) : ""}${sel ? mark("#b9863f", 'stroke-dasharray="22 12"', 40) : ""}</g></g>${extra ? `<g pointer-events="none">${extra}</g>` : ""}`;
 }
 
+/* encuadre del plano: el de Terra es fijo; los Studios se centran con la misma proporción */
+function viewBox(room) {
+  if (!isStudio(room)) return "-110 -240 3010 1930";
+  const { x, y } = STUDIOS[room], w = Math.max(x + 260, (y + 260) * 1.56), h = w / 1.56;
+  return `${(x - w) / 2} ${(y - h) / 2 - 20} ${w} ${h}`;
+}
+const STUDIO_PLAN = { /* puertas, ventanas y pantalla según plano */
+  s1: { door: "M0 220V370", win: "M640 295V525", screen: "M230 20H410", note: "" },
+  s2: { door: "M55 400H135", win: "M315 0H560", screen: "M620 110V290", note: "" },
+  s3: { door: "M10 840H150", win: "M0 10V235M0 305V535M0 605V830", screen: "M300 20H495", note: "A/A" }
+};
+function studioLayer(room) {
+  const { x, y } = STUDIOS[room], p = STUDIO_PLAN[room];
+  return `<rect width="${x}" height="${y}" fill="#faf8f1"/><rect width="${x}" height="${y}" fill="url(#grid)"/><rect width="${x}" height="${y}" fill="none" stroke="#14302a" stroke-width="14"/>`
+    + `<path d="${p.win}" stroke="#8fc0d0" stroke-width="16"/><path d="${p.door}" stroke="#b9863f" stroke-width="20"/><path d="${p.screen}" stroke="#14302a" stroke-width="10" stroke-dasharray="30 14"/>`
+    + (p.note ? `<rect x="300" y="${y - 35}" width="105" height="30" fill="#d9dfdb"/>` + txt(352, y - 19, p.note, 22, "#14302a") : "")
+    + txt(x / 2, -55, `${ROOMS[room]}   ${metres(x)} × ${metres(y)} m`, 34, "#14302a", 'font-weight="800"');
+}
 function roomLayer(room) {
   const inRoom = k => room.includes(k);
   let g = `<defs><pattern id="grid" width="100" height="100" patternUnits="userSpaceOnUse"><path d="M100 0H0V100" fill="none" stroke="#e4e1d6" stroke-width="2"/></pattern><pattern id="parquet" width="60" height="60" patternUnits="userSpaceOnUse"><rect width="60" height="60" fill="#e9d2a8"/><path d="M0 0H60M0 30H60M30 0V30M0 30V60" stroke="#c9a96f" stroke-width="3" fill="none"/></pattern></defs>`;
+  if (isStudio(room)) return g + studioLayer(room);
   g += `<rect x="0" y="-150" width="2450" height="140" fill="#e9ede9"/><rect x="0" y="1530" width="2450" height="140" fill="#e9ede9"/>`;
   g += txt(75, -95, "Galería", 34, "#73827c") + txt(75, 1615, "Galería", 34, "#73827c");
   const names = { 1: "Terra 1", 2: "Terra 2", 3: "Terra 3" };
@@ -109,10 +149,10 @@ function checks() {
   const isRound = t => t.type === "r180" || t.type === "r200";
   items.forEach((a, i) => {
     const up = hasStage() && onStage(a);
-    if (!up && (a.x < b.x0 || a.x > b.x1 || a.y < 0 || a.y > H)) { flag(i, 2); msgs.add("Hay muebles fuera de la sala."); }
+    if (!up && (a.x < b.x0 || a.x > b.x1 || a.y < 0 || a.y > b.y1)) { flag(i, 2); msgs.add("Hay muebles fuera de la sala."); }
     if (isRound(a)) {
       const r = a.type === "r200" ? 100 : 90;
-      const wall = Math.min(a.x - b.x0, b.x1 - a.x, a.y, H - a.y) - r;
+      const wall = Math.min(a.x - b.x0, b.x1 - a.x, a.y, b.y1 - a.y) - r;
       if (!up && wall < 80) { flag(i, 1); msgs.add("Alguna mesa queda a menos de 80 cm de la pared."); }
       const n = a.seats.length, big = a.type === "r200", std = PER[S.chair][big ? "p200" : "p180"], top = big ? 14 : 12;
       if (n > top) { flag(i, 2); msgs.add(`Una redonda supera las ${top} sillas.`); }
@@ -133,9 +173,9 @@ const RELATED = { gala: ["imperial"], cabaret: ["gala"], teatro: [], escuela: ["
 function alternatives() {
   const find = (setups, key) => {
     const out = [];
-    for (const s of setups) for (const r of ["1", "2", "3", "12", "23", "123"]) {
+    for (const s of setups) for (const r of isStudio(S.room) ? ["s1", "s2", "s3", "1", "2", "3"] : ["1", "2", "3", "12", "23", "123"]) {
       if (out.length === 2 || (r === S.room && s === S.setup)) continue;
-      const c = { ...cfg(), room: r, setup: s, ...PER[S.chair] };
+      const c = cfgFor(r, s);
       if (capacity(c)[key] < S.pax) continue;
       if (s !== "coctel" && seated(build(c, S.pax, false)) < S.pax && seated(build(c, S.pax, true)) < S.pax) continue;
       out.push([r, s]);
@@ -146,14 +186,14 @@ function alternatives() {
   for (const [setups, key, t] of [[[S.setup], "opt", "verde"], [RELATED[S.setup], "opt", "verde"], [[S.setup], "max", "ámbar"], [RELATED[S.setup], "max", "ámbar"], [S.setup === "coctel" ? [] : ["coctel"], "opt", "verde"]]) {
     list = find(setups, key); tone = t; if (list.length) break;
   }
-  if (!list.length) return `<p class="alt">Terra no tiene alternativa para ${S.pax} pax. Habla con F&amp;B.</p>`;
+  if (!list.length) return `<p class="alt">No hay alternativa para ${S.pax} pax. Habla con F&amp;B.</p>`;
   return `<div class="alt"><span>Sí funciona:</span>${list.map(([r, s]) => `<button type="button" data-alt="${r}|${s}">${esc(SETUPS[s])} en ${esc(ROOMS[r])} <i>${tone}</i></button>`).join("")}</div>`;
 }
 
 /* ---------- render ---------- */
 /* ---------- escenario: lo que se pone encima se conserva al recalcular ---------- */
 const onStage = it => it.x > 2450 && it.x < 2880 && it.y > 360 && it.y < 1160;
-const hasStage = () => S.room.includes("1");
+const hasStage = () => !isStudio(S.room) && S.room.includes("1");
 function syncStage() {
   if (!hasStage()) return;
   items.forEach(it => { /* un tablero en el escenario es presidencia: no cuenta en los comensales */
@@ -167,7 +207,7 @@ function keepStage() {
   if (!hasStage()) return;
   for (const kept of S.stage || []) {
     /* no duplicar el extra que el usuario ya subió al escenario */
-    if (!kept.added && (kept.head || ["dj", "bar", "tech", "drink", "buffet", "dance"].includes(kept.type))) {
+    if (!kept.added && (kept.head || ["dj", "bar", "tech", "drink", "buffet", "dance", "stage"].includes(kept.type))) {
       const i = items.findIndex(it => !onStage(it) && it.type === kept.type && !!it.head === !!kept.head);
       if (i >= 0) items.splice(i, 1);
     }
@@ -183,7 +223,7 @@ function planSVG(flags, sel) {
   const numbered = items.map(it => ["r180", "r200", "cocktail"].includes(it.type) ? 1 : 0);
   const order = items.map((it, i) => i).filter(i => numbered[i]).sort((a, b) => items[b].x - items[a].x || items[a].y - items[b].y);
   const label = {}; order.forEach(i => label[i] = ++num);
-  const layer = t => t === "dance" ? 0 : t === "gueridon" ? 2 : 1;
+  const layer = t => t === "dance" || t === "stage" ? 0 : t === "gueridon" ? 2 : 1;
   /* la silla elegida va delante; la de apoyo, al fondo */
   const f = frame(S.room, S.front), far = it => { const o = f.pt(0, f.W / 2); return S.front === "right" || S.front === "left" ? Math.abs(it.x - o.x) : Math.abs(it.y - o.y); };
   const greens = {};
@@ -194,7 +234,7 @@ function planSVG(flags, sel) {
 
 function drawPlan() {
   const { flags } = checks();
-  $("plan").setAttribute("viewBox", "-110 -240 3010 1930");
+  $("plan").setAttribute("viewBox", viewBox(S.room));
   $("plan").innerHTML = planSVG(flags, selected);
 }
 
@@ -202,12 +242,16 @@ function refresh() {
   const cap = capacity(cfg()), c = count(items, S.chair), chk = checks();
   const headPax = items.filter(i => i.head).reduce((s, i) => s + i.seats.length, 0);
   const placed = S.setup === "coctel" ? S.pax : seated(items);
-  document.querySelectorAll("#rooms button").forEach(b => b.setAttribute("aria-pressed", S.room.includes(b.dataset.k)));
+  document.querySelectorAll("#rooms button, #studios button").forEach(b => b.setAttribute("aria-pressed", isStudio(b.dataset.k) || isStudio(S.room) ? S.room === b.dataset.k : S.room.includes(b.dataset.k)));
   document.querySelectorAll("#setups button").forEach(b => b.setAttribute("aria-pressed", b.dataset.k === S.setup));
   document.querySelectorAll("#extras button").forEach(b => { b.setAttribute("aria-pressed", !!S.extras[b.dataset.k]); b.hidden = b.dataset.k === "head" && S.setup === "imperial"; });
   const bb = bounds(S.room);
   $("addAt").hidden = !hasStage();
-  $("roomInfo").textContent = `${ROOMS[S.room]}: ${((bb.x1 - bb.x0) / 100).toFixed(2).replace(".", ",")} × 15,20 m, ${Math.round((bb.x1 - bb.x0) * H / 1e4)} m²`;
+  $("doorLeg").textContent = isStudio(S.room) ? "Puerta" : "Puerta de servicio";
+  $("dragHint").textContent = "Arrastra cualquier mueble para recolocarlo" + (hasStage() ? ", también al escenario" : "");
+  $("roomInfo").textContent = `${ROOMS[S.room]}: ${((bb.x1 - bb.x0) / 100).toFixed(2).replace(".", ",")} × ${(bb.y1 / 100).toFixed(2).replace(".", ",")} m, ${Math.round((bb.x1 - bb.x0) * bb.y1 / 1e4)} m²`;
+  const sides = isStudio(S.room) ? ["Pared derecha", "Pared izquierda", "Pared superior del plano", "Pared inferior del plano"] : ["Escenario / pantalla (lado Terra 1)", "Pared de ventanas (lado Terra 3)", "Galería superior del plano", "Galería inferior del plano"];
+  [...$("front").options].forEach((o, i) => o.textContent = sides[i] + (isStudio(S.room) && o.value === STUDIOS[S.room].front ? " (pantalla)" : ""));
   if (document.activeElement !== $("pax")) $("pax").value = S.pax;
   $("front").value = S.front;
 
@@ -235,6 +279,11 @@ function refresh() {
   if (!S.manual && ["teatro", "escuela"].includes(S.setup) && placed > S.pax) notes.push(`Se montan ${placed} para que los dos lados del pasillo queden iguales.`);
   chk.msgs.forEach(t => notes.push(t));
   if (chk.flags.includes(2)) level = 2; else if (chk.flags.includes(1)) level = Math.max(level, 1);
+  if (isStudio(S.room)) notes.push("Medidas del Studio estimadas sobre plano (±30 cm): confirmar antes de vender al límite.");
+  for (const [k, label, w, d] of [["stage", "El escenario", S.stageW, S.stageD], ["dance", "La pista", S.danceW, S.danceD]]) {
+    const f = frame(S.room, S.front);
+    if (S.extras[k] && (w * 100 > f.W || d * 100 > f.D)) { level = 2; notes.push(`${label} de ${String(w).replace(".", ",")} × ${String(d).replace(".", ",")} m no cabe en la sala.`); }
+  }
   if (S.setup === "coctel") notes.push("Sin aforo de licencia cargado: confirmarlo antes de vender.");
   if (!notes.length) notes.push("Cumple separaciones y hay mobiliario suficiente.");
   const L = [["ok", "Se puede ofrecer", "Puedes proponerlo al cliente.", "M5 12.5l4.5 4.5L19 7.5"],
@@ -245,7 +294,7 @@ function refresh() {
     + `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="${L[3]}"/></svg>`
     + `<div class="msg"><strong>${L[1]}</strong><b>${L[2]}</b><ul>${notes.map(n => `<li>${esc(n)}</li>`).join("")}</ul>${level === 2 ? alternatives() : ""}</div>`
     + `<div class="num"><em>${S.pax}</em><span>pax</span><small>Verde hasta ${cap.opt}<br>Máximo ${cap.max}</small></div>`;
-  $("status").querySelectorAll("[data-alt]").forEach(b => b.onclick = () => { [S.room, S.setup] = b.dataset.alt.split("|"); Object.assign(S, PER[S.chair]); drawOpts(); change(); });
+  $("status").querySelectorAll("[data-alt]").forEach(b => b.onclick = () => { const [room, setup] = b.dataset.alt.split("|"), pax = S.pax; goRoom(room); S.setup = setup; S.pax = pax; Object.assign(S, PER[S.chair]); drawOpts(); change(); });
 
   $("syncPax").hidden = S.setup === "coctel" || !S.manual || placed === S.pax || !placed;
   $("syncPax").textContent = `Dejarlo en ${placed} comensales`;
@@ -262,6 +311,10 @@ function refresh() {
     imperial: ["60 cm por comensal", S.wide === 4 ? "4 tableros de ancho, con cabeceras" : "2 tableros de ancho, sin cabeceras"],
     coctel: ["Óptimo 1,2 m² por persona, máximo 1 m²", "Una mesa por cada 12 personas (tope 25)"]
   };
+  if (isStudio(S.room)) Object.assign(R, {
+    teatro: ["Lados del pasillo simétricos", "55 cm por silla, 90 cm entre filas", "Pasillo de 90 cm (mínimo 70)", "Laterales de 40 cm (mínimo 30)"],
+    escuela: ["3 pax por tablero", "150 cm entre filas (mínimo 135)", "Laterales de 60 cm (mínimo 20)"]
+  });
   $("rules").innerHTML = R[S.setup].map(t => `<li>${t}</li>`).join("");
 
   $("auto").hidden = !S.manual;
@@ -285,14 +338,21 @@ for (const k of ["3", "2", "1"]) {
   const b = document.createElement("button"); b.dataset.k = k;
   b.innerHTML = `Terra ${k}<small>${{ 1: 121, 2: 128, 3: 123 }[k]} m²</small>`;
   b.onclick = () => {
+    if (isStudio(S.room)) { goRoom(k); change(); return; }
     let set = new Set(S.room.split(""));
     if (set.has(k)) set.delete(k); else set.add(k);
     let r = [...set].sort().join("");
     if (r === "13") r = "123";
     if (!r) return;
-    S.room = r; change();
+    goRoom(r); change();
   };
   $("rooms").appendChild(b);
+}
+for (const k of Object.keys(STUDIOS)) {
+  const b = document.createElement("button"); b.dataset.k = k;
+  b.innerHTML = `${ROOMS[k]}<small>${Math.round(STUDIOS[k].x * STUDIOS[k].y / 1e4)} m²</small>`;
+  b.onclick = () => { goRoom(k); change(); };
+  $("studios").appendChild(b);
 }
 for (const [k, name] of Object.entries(SETUPS)) {
   const b = document.createElement("button"); b.dataset.k = k;
@@ -320,7 +380,15 @@ function drawOpts() {
   if (S.setup === "imperial") h += pick("wide", "Ancho", [[2, "2 tableros, sin cabecera"], [4, "4 tableros, con cabeceras"]], S.wide);
   if (S.extras.drink) h += pick("drinks", "Estaciones de bebida", [1, 2, 3, 4].map(n => [n, n]), S.drinks);
   if (S.extras.head && S.setup !== "imperial") h += pick("headPax", "Presidencia", [[3, 3], [6, 6], [9, 9]], S.headPax);
+  const dims = (key, label) => `<label>${label}: ancho × fondo (m)</label><div class="dims">${["W", "D"].map(a => `<input type="number" data-dim="${key}${a}" min="1" max="24" step="0.5" value="${S[key + a]}" aria-label="${label}, ${a === "W" ? "ancho" : "fondo"} en metros">`).join("<span>×</span>")}</div>`;
+  if (S.extras.stage) h += dims("stage", "Escenario");
+  if (S.extras.dance) h += dims("dance", "Pista de baile");
   o.innerHTML = h;
+  o.querySelectorAll("input[data-dim]").forEach(i => i.onchange = () => {
+    S[i.dataset.dim] = Math.max(1, Math.min(24, +i.value || 1)); i.value = S[i.dataset.dim];
+    if (S.stage) S.stage = S.stage.filter(t => t.added || !i.dataset.dim.startsWith(t.type));
+    change();
+  });
   o.querySelectorAll("select").forEach(s => s.onchange = () => { if (s.id === "chair") { S.chair = s.value; Object.assign(S, PER[S.chair]); drawOpts(); } else S[s.id] = +s.value; change(); });
 }
 const setPax = n => { S.pax = Math.max(1, Math.min(500, Math.round(n) || 1)); change(); };
@@ -394,13 +462,13 @@ document.addEventListener("keydown", e => {
 $("add").onchange = e => {
   const type = e.target.value; e.target.value = ""; if (!type) return;
   const b = bounds(S.room), up = hasStage() && $("addAt").value === "stage";
-  const it = item(type, { x: (b.x0 + b.x1) / 2, y: H / 2 }, type === "gueridon" ? { w: 60, h: 60, label: "G" } : {});
+  const it = item(type, { x: (b.x0 + b.x1) / 2, y: b.y1 / 2 }, type === "gueridon" ? { w: 60, h: 60, label: "G" } : {});
   it.id = Date.now(); it.added = true;
   if (type === "drink") { Object.assign(it, { w: 180, h: 45, label: "Bebidas" }); }
-  if (type === "gueridon") { it.x = b.x0 + 40; it.y = H / 2; }
+  if (type === "gueridon") { it.x = b.x0 + 40; it.y = b.y1 / 2; }
   if (type === "r180" || type === "r200") seatFor(it, type === "r200" ? 12 : 10);
   if (type === "board") { it.seats = [{ x: 0, y: 52, a: 180 }]; seatFor(it, 3); }
-  const size = { bar: [400, 70], dj: [180, 80], buffet: [90, 360], tech: [180, 45], dance: [300, 300] }[type];
+  const size = { bar: [Math.min(400, b.x1 - b.x0 - 100), 70], dj: [180, 80], buffet: [90, Math.min(360, b.y1 - 100)], tech: [180, 45], dance: [S.danceW * 100, S.danceD * 100], stage: [S.stageW * 100, S.stageD * 100] }[type];
   if (size) Object.assign(it, { w: size[0], h: size[1], label: NAMES[type] });
   if (up) {
     const n = items.filter(onStage).length;
@@ -413,11 +481,11 @@ $("add").onchange = e => {
 
 /* ---------- tabla de aforos ---------- */
 function drawCaps() {
-  const keys = ["1", "2", "3", "12", "23", "123"];
+  const keys = ["1", "2", "3", "12", "23", "123", "s1", "s2", "s3"];
   let h = `<thead><tr><th>Montaje</th>${keys.map(k => `<th>${ROOMS[k]}</th>`).join("")}</tr></thead><tbody>`;
   for (const [s, name] of Object.entries(SETUPS)) {
     h += `<tr><th scope="row">${name}</th>` + keys.map(k => {
-      const c = capacity({ ...cfg(), room: k, setup: s });
+      const c = capacity(cfgFor(k, s));
       return `<td><button data-r="${k}" data-s="${s}" aria-label="${name}, ${ROOMS[k]}: óptimo ${c.opt}, máximo ${c.max}"><b>${c.opt}</b> / <span>${c.max}</span></button></td>`;
     }).join("") + "</tr>";
   }
@@ -425,7 +493,7 @@ function drawCaps() {
 }
 $("caps").onclick = e => {
   const b = e.target.closest("button"); if (!b) return;
-  S.room = b.dataset.r; S.setup = b.dataset.s; Object.assign(S, PER[S.chair]); S.pax = capacity(cfg()).opt; tab(false); change();
+  goRoom(b.dataset.r); S.setup = b.dataset.s; Object.assign(S, PER[S.chair]); S.pax = capacity(cfg()).opt; tab(false); change();
 };
 function tab(cap) {
   $("viewPlan").hidden = cap; $("viewCap").hidden = !cap;
@@ -440,7 +508,7 @@ $("tabCap").onclick = () => tab(true);
 function exportSVG() {
   const c = count(items, S.chair), W = 3508, Hh = 2480;
   const date = S.date ? S.date.split("-").reverse().join("/") : "";
-  const stock = [["redondas de 180", c.r180], ["redondas de 200", c.r200], ["tableros", c.board], ["mesas de cóctel", c.cocktail], ["sillas verdes", c.green], ["sillas blancas", c.white], ["gueridones", items.filter(i => i.type === "gueridon").length], ["estaciones de bebida (incluidas en tableros)", items.filter(i => i.type === "drink").length]].filter(r => r[1]).map(r => `${r[1]} ${r[0]}`);
+  const stock = [["redondas de 180", c.r180], ["redondas de 200", c.r200], ["tableros", c.board], ["mesas de cóctel", c.cocktail], ["sillas verdes", c.green], ["sillas blancas", c.white], ["gueridones", items.filter(i => i.type === "gueridon").length], ...items.filter(i => i.type === "stage" || i.type === "dance").map(i => [`${i.type === "stage" ? "escenario" : "pista de baile"} de ${metres(i.w)} × ${metres(i.h)} m`, 1]), ["estaciones de bebida (incluidas en tableros)", items.filter(i => i.type === "drink").length]].filter(r => r[1]).map(r => `${r[1]} ${r[0]}`);
   const t = (x, y, s, size, fill, w = 400, anchor = "start") => `<text x="${x}" y="${y}" font-family="Arial, sans-serif" font-size="${size}" font-weight="${w}" fill="${fill}" text-anchor="${anchor}">${esc(s)}</text>`;
   const st = $("status").querySelector("strong").textContent;
   const col = $("status").classList.contains("bad") ? "#b3261e" : $("status").classList.contains("warn") ? "#f2a900" : "#1f7a45";
@@ -448,7 +516,7 @@ function exportSVG() {
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${Hh}" viewBox="0 0 ${W} ${Hh}"><rect width="${W}" height="${Hh}" fill="#fff"/><rect width="${W}" height="260" fill="#14302a"/><rect y="260" width="${W}" height="12" fill="#b9863f"/>`
     + t(100, 125, S.name || `${SETUPS[S.setup]} en ${ROOMS[S.room]}`, 84, "#fff", 700) + t(100, 205, [date, ROOMS[S.room], SETUPS[S.setup]].filter(Boolean).join("   |   "), 46, "#cfdcd7")
     + t(W - 100, 140, `${S.pax} pax`, 110, "#fff", 700, "end") + t(W - 100, 215, "Kimpton Los Monteros Marbella", 40, "#e3c58f", 400, "end")
-    + `<svg x="100" y="320" width="${W - 200}" height="1850" viewBox="-110 -240 3010 1930">${planSVG(items.map(() => 0), null)}</svg>`
+    + `<svg x="100" y="320" width="${W - 200}" height="1850" viewBox="${viewBox(S.room)}">${planSVG(items.map(() => 0), null)}</svg>`
     + `<path d="M100 2200H${W - 100}" stroke="#14302a" stroke-width="4"/>` + t(100, 2285, "Mobiliario", 46, "#14302a", 700) + t(100, 2355, stock.join(",  "), 44, "#17221f")
     + `<rect x="100" y="2385" width="760" height="75" rx="14" fill="${col}"/>` + t(480, 2437, st.toUpperCase(), 44, ink, 700, "middle") + t(900, 2435, "Plano orientativo a escala; medidas pendientes de validar en sala.", 36, "#5d6b66") + `</svg>`;
 }
@@ -470,7 +538,7 @@ $("export").onclick = async () => {
   selected = null; refresh();
   let blob;
   try { blob = await makePNG(); } catch (e) { $("status").innerHTML = "<strong>No se pudo crear la imagen</strong><p>Recarga la página y vuelve a exportar.</p>"; return; }
-  const file = `montaje-${S.setup}-terra-${S.room}-${S.pax}pax.png`;
+  const file = `montaje-${S.setup}-${isStudio(S.room) ? "studio-" + S.room[1] : "terra-" + S.room}-${S.pax}pax.png`;
   if (dl) {
     try { await dl.save({ filename: file, data: blob }); return; }
     catch (e) { showPreview(blob, "No se ha descargado. Mantén pulsada la imagen o usa el botón derecho para guardarla."); return; }
