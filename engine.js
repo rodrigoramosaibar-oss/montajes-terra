@@ -1,0 +1,385 @@
+/* Motor de montajes. Unidades en cm. x: 0 = pared de ventanas (Terra 3), 2450 = pared del escenario. */
+const H = 1520;
+const SEG = { 3: [0, 808], 2: [808, 1652], 1: [1652, 2450] };
+const ROOMS = {
+  "1": "Terra 1", "2": "Terra 2", "3": "Terra 3",
+  "12": "Terra 1 + 2", "23": "Terra 2 + 3", "123": "Terra 1 + 2 + 3"
+};
+const SETUPS = {
+  gala: "Gala", cabaret: "Cabaret", teatro: "Teatro", escuela: "Escuela",
+  u: "Forma de U", imperial: "Imperial", coctel: "Cóctel"
+};
+const STOCK = { r180: 20, r200: 11, board: 78, green: 245, white: 183, cocktail: 25 };
+const HOUSE = { "1": 80, "2": 80, "3": 80, "12": 160, "23": 160, "123": 250 };
+const HOUSE_MAX = { "123": 280 };
+
+const DOORS = [[161, 180], [509, 180], [1102, 251], [1764, 180], [2112, 180]];
+function bounds(room) {
+  const xs = room.split("").map(s => SEG[s]);
+  return { x0: Math.min(...xs.map(a => a[0])), x1: Math.max(...xs.map(a => a[1])), y0: 0, y1: H };
+}
+/* marco local: u = distancia a la pared frontal, v = lateral */
+function frame(room, front) {
+  const b = bounds(room), w = b.x1 - b.x0;
+  const horiz = front === "right" || front === "left";
+  return {
+    D: horiz ? w : H, W: horiz ? H : w,
+    pt(u, v) {
+      if (front === "right") return { x: b.x1 - u, y: v };
+      if (front === "left") return { x: b.x0 + u, y: H - v };
+      if (front === "top") return { x: b.x0 + v, y: u };
+      return { x: b.x1 - v, y: H - u };
+    },
+    /* giro que lleva "mirar hacia arriba de la pantalla" a "mirar al frente" */
+    face: { right: 90, left: 270, top: 0, bottom: 180 }[front]
+  };
+}
+function seatsRound(d, n, arcFrom, arcTo) {
+  const r = d / 2 + 16, out = [];
+  if (arcFrom === undefined) {
+    for (let i = 0; i < n; i++) out.push(360 / n * i);
+  } else {
+    for (let i = 0; i < n; i++) out.push(arcFrom + (arcTo - arcFrom) * (n === 1 ? .5 : i / (n - 1)));
+  }
+  return out.map(a => ({ x: +(Math.sin(a * Math.PI / 180) * r).toFixed(1), y: +(-Math.cos(a * Math.PI / 180) * r).toFixed(1), a }));
+}
+let uid = 1;
+const item = (type, p, extra) => Object.assign({ id: uid++, type, x: Math.round(p.x), y: Math.round(p.y), rot: 0, seats: [] }, extra);
+
+/* rectángulo local {u0,u1,v0,v1} que no puede pisar una mesa redonda */
+const hits = (u, v, r, o) => {
+  const du = Math.max(o.u0 - u, 0, u - o.u1), dv = Math.max(o.v0 - v, 0, v - o.v1);
+  return du * du + dv * dv < r * r;
+};
+
+function extrasItems(cfg, f) {
+  const items = [], obst = [], e = cfg.extras;
+  let front = 0, back = 0, side = 0;
+  const add = (type, u, v, w, h, label) => {
+    const p = f.pt(u, v);
+    items.push(item(type, p, { w, h, rot: f.face % 180, label }));
+    obst.push({ u0: u - h / 2, u1: u + h / 2, v0: v - w / 2, v1: v + w / 2 });
+  };
+  if (e.head && cfg.setup !== "imperial") {
+    const n = Math.max(1, Math.ceil((cfg.headPax || 6) / 3));
+    const w = n * 180;
+    for (let i = 0; i < n; i++) {
+      const v = f.W / 2 - w / 2 + 90 + i * 180;
+      const p = f.pt(150, v);
+      const seats = Math.min(3, (cfg.headPax || 6) - i * 3);
+      items.push(item("board", p, { rot: f.face, head: true, seats: Array.from({ length: seats }, (_, k) => ({ x: (k - (seats - 1) / 2) * 60, y: -52, a: 180 })) }));
+      /* la presidencia mira a la sala: sillas entre la mesa y la pared */
+      items[items.length - 1].seats.forEach(s => { s.y = -52; s.a = 0; });
+    }
+    obst.push({ u0: 0, u1: 230, v0: f.W / 2 - w / 2, v1: f.W / 2 + w / 2 });
+    front = 280;
+  }
+  if (e.dance) {
+    const s = Math.min(500, f.W - 300);
+    add("dance", front + 80 + s / 2, f.W / 2, s, s, "Pista");
+  }
+  if (e.dj) add("dj", 80, f.W - 190, 180, 80, "DJ");
+  if (e.bar) { add("bar", f.D - 45, f.W / 2, 400, 70, "Barra"); back = 110; }
+  if (e.buffet) {
+    add("buffet", f.D / 2, 50, 90, Math.min(360, f.D - 300), "Buffet");
+    add("buffet", f.D / 2, f.W - 50, 90, Math.min(360, f.D - 300), "Buffet");
+    side = 100;
+  }
+  if (e.tech) add("tech", f.D - 45, 200, 180, 45, "Técnica");
+  if (e.drink) {
+    /* tableros sin sillas contra la pared del fondo, sin pisar barra, técnica ni puertas */
+    let left = cfg.drinks || 2;
+    /* primero la pared del fondo; si hay puertas, las laterales */
+    const spots = [200, f.W - 200, 400, f.W - 400, 600, f.W - 600, f.W / 2].filter(v => v >= 160 && v <= f.W - 160).map(v => [f.D - 30, v, 180, 45]);
+    for (const d of [200, 420, 640, 860, 1100]) spots.push([f.D - d, 30, 45, 180], [f.D - d, f.W - 30, 45, 180]);
+    for (const [u, v, w, h] of spots) {
+      if (!left) break;
+      const p = f.pt(u, v);
+      const taken = obst.some(o => u + h / 2 > o.u0 - 20 && u - h / 2 < o.u1 + 20 && v + w / 2 > o.v0 - 20 && v - w / 2 < o.v1 + 20);
+      const door = (p.y < 100 || p.y > H - 100) && DOORS.some(([x, dw]) => p.x + 90 > x && p.x - 90 < x + dw);
+      const stage = p.x > 2350 && ((p.y + 90 > 360 && p.y - 90 < 1160) || (p.y + 90 > 1270 && p.y - 90 < 1366));
+      if (taken || door || stage || u - h / 2 < 100) continue;
+      add("drink", u, v, w, h, "Bebidas"); left--;
+    }
+    back = Math.max(back, 110);
+  }
+  return { items, obst, front, back, side };
+}
+function gueridons(cfg, f) {
+  if (!cfg.extras.gueridon) return [];
+  return [[40, 40], [40, f.W - 40], [f.D - 40, 40], [f.D - 40, f.W - 40]]
+    .map(([u, v]) => item("gueridon", f.pt(u, v), { w: 60, h: 60, label: "G" }));
+}
+
+/* posiciones para mesas redondas: rejilla y tresbolillo, se queda con la mayor */
+function roundSlots(f, ex, d, gap, wall) {
+  const p = d + gap, m = wall + d / 2;
+  const u0 = Math.max(m, ex.front + d / 2 + 30), u1 = f.D - Math.max(m, ex.back + d / 2);
+  const v0 = m + ex.side, v1 = f.W - m - ex.side;
+  if (u1 < u0 || v1 < v0) return [];
+  const spread = (a, b, n) => n === 1 ? [(a + b) / 2] : Array.from({ length: n }, (_, i) => a + (b - a) * i / (n - 1));
+  const cnt = (len, step) => Math.floor(len / step + 1e-6) + 1;
+  const tries = [];
+  const nu = cnt(u1 - u0, p), nv = cnt(v1 - v0, p);
+  tries.push(spread(u0, u1, nu).flatMap(u => spread(v0, v1, nv).map(v => ({ u, v }))));
+  for (const axis of ["u", "v"]) {
+    const [a0, a1, b0, b1] = axis === "u" ? [u0, u1, v0, v1] : [v0, v1, u0, u1];
+    const row = p * Math.sqrt(3) / 2, na = cnt(a1 - a0, row), nb = cnt(b1 - b0, p), out = [];
+    spread(a0, a1, na).forEach((a, i) => {
+      const off = i % 2 ? p / 2 : 0;
+      for (let k = 0; k < nb; k++) {
+        const b = b0 + off + k * p;
+        if (b <= b1 + 1) out.push(axis === "u" ? { u: a, v: b } : { u: b, v: a });
+      }
+    });
+    tries.push(out);
+  }
+  return tries.map(t => t.filter(s => !ex.obst.some(o => hits(s.u, s.v, d / 2 + 30, o))))
+    .reduce((best, t) => t.length > best.length ? t : best, []);
+}
+
+function buildRounds(cfg, f, ex, N, tight) {
+  const cab = cfg.setup === "cabaret";
+  const per = cab ? { r180: cfg.cabPax, r200: cfg.cabPax } : { r180: cfg.p180 || 10, r200: cfg.p200 || 12 };
+  const gap = tight ? 137 : 160, wall = tight ? 85 : 90;
+  let best = null, done = false;
+  /* con mesas de 200 la rejilla se calcula para la grande: nunca se incumple el paso */
+  {
+  for (let big = 0; big <= STOCK.r200 && !done; big++) {
+    for (let small = 0; small <= STOCK.r180; small++) {
+      const n = big + small;
+      if (!n || (cab && big && small < STOCK.r180)) continue;
+      const eff = big ? 200 : 180;
+      const slots = roundSlots(f, ex, Math.round(eff), gap, wall);
+      if (slots.length < n) continue;
+      const cap = big * per.r200 + small * per.r180;
+      if (!best || cap > best.cap) best = { n, m: { big, small }, slots, cap };
+      if (cap >= N) { best = { n, m: { big, small }, slots, cap }; done = true; break; }
+    }
+  }
+  
+  }
+  if (!best) return [];
+  /* se ocupan las posiciones más cercanas al frente y al centro */
+  const chosen = best.slots.slice().sort((a, b) => a.u - b.u || Math.abs(a.v - f.W / 2) - Math.abs(b.v - f.W / 2)).slice(0, best.n)
+    .sort((a, b) => b.u - a.u);
+  let left = Math.min(N, best.cap);
+  return chosen.map((s, i) => {
+    const big = i < best.m.big, max = big ? per.r200 : per.r180;
+    const rest = chosen.length - i;
+    const big_left = Math.max(0, best.m.big - i), capRest = big_left * per.r200 + (rest - big_left) * per.r180;
+    const n = Math.max(0, Math.min(max, Math.ceil(left * max / capRest)));
+    left -= n;
+    const t = item(big ? "r200" : "r180", f.pt(s.u, s.v), {});
+    const d = big ? 200 : 180;
+    /* cabaret: arco trasero, nadie de espaldas al frente */
+    t.seats = cab ? seatsRound(d, n, 60, 300) : seatsRound(d, n);
+    if (cab) t.rot = f.face;
+    return t;
+  });
+}
+
+function buildTheatre(cfg, f, ex, N, tight) {
+  const sw = tight ? 51 : 55, rp = tight ? 90 : 100, aisle = tight ? 120 : 150, wall = tight ? 90 : 100;
+  const front = Math.max(tight ? 200 : 250, ex.front + 50), back = Math.max(wall, ex.back);
+  const usable = f.W - 2 * (wall + ex.side);
+  let blocks = 2, per = Math.floor((usable - aisle) / 2 / sw);
+  while (per > 14) { blocks++; per = Math.floor((usable - (blocks - 1) * aisle) / blocks / sw); }
+  if (per < 1) return [];
+  const total = blocks * per * sw + (blocks - 1) * aisle, start = (f.W - total) / 2;
+  const rows = []; let room = 0;
+  for (let u = front + 27; u + 27 <= f.D - back && room < N; u += rp) {
+    const vs = Array.from({ length: blocks }, (_, b) => start + b * (per * sw + aisle) + per * sw / 2);
+    const hit = v => ex.obst.some(o => u + 27 > o.u0 && u - 27 < o.u1 && v + per * sw / 2 > o.v0 && v - per * sw / 2 < o.v1);
+    /* si un bloque choca con algo, se quita también su simétrico */
+    const free = vs.filter((v, i) => !hit(v) && !hit(vs[blocks - 1 - i]));
+    if (!free.length) continue;
+    rows.push({ u, free }); room += per * free.length;
+  }
+  /* se llena desde atrás: la fila incompleta queda delante */
+  const items = []; let left = N;
+  for (const { u, free } of rows.reverse()) {
+    if (left <= 0) break;
+    const n = Math.min(per, Math.ceil(left / free.length));
+    for (const v of free) items.push(item("row", f.pt(u, v), { rot: f.face, w: n * sw, seats: Array.from({ length: n }, (_, i) => ({ x: (i - (n - 1) / 2) * sw, y: 0, a: 180 })) }));
+    left -= n * free.length;
+  }
+  return items;
+}
+
+function buildSchool(cfg, f, ex, N, tight) {
+  const rp = tight ? 135 : 150, aisle = tight ? 90 : 120, wall = tight ? 80 : 100;
+  const front = Math.max(tight ? 200 : 250, ex.front + 30), back = Math.max(tight ? 40 : 70, ex.back);
+  const usable = f.W - 2 * (wall + ex.side);
+  /* solo repartos simétricos con pasillo: gana el de más tableros */
+  const width = g => g.reduce((t, n) => t + n * 180, 0) + (g.length - 1) * aisle;
+  const groups = [[2, 2, 2], [3, 3], [2, 2], [1, 2, 1], [1, 1, 1], [1, 1]].filter(g => width(g) <= usable)
+    .sort((a, b) => b.reduce((t, n) => t + n, 0) - a.reduce((t, n) => t + n, 0))[0];
+  if (!groups) return [];
+  const centres = []; let v = (f.W - width(groups)) / 2;
+  for (const g of groups) { for (let k = 0; k < g; k++) centres.push(v + 90 + k * 180); v += g * 180 + aisle; }
+  const M = centres.length;
+  let boards = STOCK.board - ex.items.filter(i => ["board", "drink", "tech"].includes(i.type)).length, room = 0;
+  const rows = [];
+  for (let u = front + 22; u + 90 <= f.D - back && room < N; u += rp) {
+    const hit = c => ex.obst.some(o => u + 90 > o.u0 && u - 22 < o.u1 && c + 90 > o.v0 && c - 90 < o.v1);
+    /* parejas espejo, de dentro hacia fuera */
+    const pairs = [];
+    for (let i = Math.ceil(M / 2) - 1; i >= 0; i--) {
+      const pair = i === M - 1 - i ? [centres[i]] : [centres[i], centres[M - 1 - i]];
+      if (boards < pair.length || pair.some(hit)) continue;
+      pairs.push(pair); boards -= pair.length; room += 3 * pair.length;
+    }
+    if (pairs.length) rows.push({ u, pairs });
+  }
+  /* se llena desde atrás: la fila incompleta queda delante */
+  const items = []; let left = N;
+  for (const { u, pairs } of rows.reverse()) {
+    for (const pair of pairs) {
+      if (left <= 0) break;
+      const n = Math.min(3, Math.ceil(left / pair.length));
+      for (const c of pair) items.push(item("board", f.pt(u, c), { rot: f.face, seats: Array.from({ length: n }, (_, k) => ({ x: (k - (n - 1) / 2) * 60, y: 52, a: 180 })) }));
+      left -= n * pair.length;
+    }
+  }
+  return items;
+}
+
+function buildU(cfg, f, ex, N, tight) {
+  const wall = tight ? 90 : 120;
+  const front = Math.max(tight ? 180 : 250, ex.front + 40), back = Math.max(wall, ex.back);
+  const sMax = Math.floor((f.D - front - back - 45) / 180);
+  const bMax = Math.min(6, Math.floor((f.W - 2 * (wall + ex.side)) / 180));
+  if (sMax < 1 || bMax < 2) return [];
+  let pick = null;
+  for (let b = 2; b <= bMax; b++) for (let s = 1; s <= sMax; s++) {
+    const cap = 3 * (2 * s + b);
+    const score = (cap >= N ? cap - N : 1000 + N - cap) * 10 + Math.abs(s - b);
+    if (!pick || score < pick.score) pick = { b, s, cap, score };
+  }
+  const { b, s } = pick, items = [];
+  const uBack = front + s * 180 + 22, wHalf = b * 90;
+  let left = Math.min(N, pick.cap + (tight ? 2 : 0));
+  const seats = (n, sign) => Array.from({ length: n }, (_, i) => ({ x: (i - (n - 1) / 2) * 60, y: 52 * sign, a: sign > 0 ? 180 : 0 }));
+  const put = (u, v, rot, sign) => {
+    const n = Math.min(3, left); left -= n;
+    items.push(item("board", f.pt(u, v), { rot: (f.face + rot) % 360, seats: seats(n, sign) }));
+  };
+  for (let i = 0; i < b; i++) put(uBack, f.W / 2 - wHalf + 90 + i * 180, 0, 1);
+  for (let i = s - 1; i >= 0; i--) {
+    put(front + 90 + i * 180, f.W / 2 - wHalf + 22, 90, 1);
+    put(front + 90 + i * 180, f.W / 2 + wHalf - 22, 90, -1);
+  }
+  /* pax extra en las esquinas */
+  [items[0], items[b - 1]].forEach((t, i) => {
+    if (left > 0 && t) { t.seats.push({ x: i ? 118 : -118, y: 0, a: i ? 90 : 270 }); left--; }
+  });
+  return items;
+}
+
+function buildImperial(cfg, f, ex, N, tight, room, front) {
+  const wide = cfg.wide, tw = wide * 45;
+  const b = bounds(room), Wx = b.x1 - b.x0;
+  /* las mesas corren por el lado largo de la sala */
+  const along = Wx >= H ? "x" : "y";
+  const len = along === "x" ? Wx : H, across = along === "x" ? H : Wx;
+  const end = tight ? 80 : 90, pitch = tw + (tight ? 190 : 240), wall = tight ? 80 : 100;
+  const barSide = cfg.extras.bar || cfg.extras.drink ? 100 : 0;
+  const maxSeg = Math.floor((len - 2 * end - (wide === 4 ? 140 : 0) - barSide) / 180);
+  const maxT = Math.floor((across - 2 * wall - tw + pitch) / pitch);
+  if (maxSeg < 1 || maxT < 1) return [];
+  const heads = wide === 4 ? 6 : 0, bps = wide;
+  let nT = 1;
+  while (nT < maxT && nT * (maxSeg * 6 + heads) < N) nT++;
+  let segs = Math.min(maxSeg, Math.ceil(Math.max(1, N / nT - heads) / 6));
+  segs = Math.min(segs, Math.floor((STOCK.board / nT - (heads ? 2 : 0)) / bps));
+  if (segs < 1) return [];
+  const items = []; let left = N;
+  for (let t = 0; t < nT; t++) {
+    const c = across / 2 + (t - (nT - 1) / 2) * pitch;
+    const cl = (len - barSide) / 2 + (along === "x" ? barSide : 0);
+    const cx = along === "x" ? b.x0 + cl : b.x0 + c;
+    const cy = along === "x" ? c : cl;
+    const L = segs * 180 + (heads ? 90 : 0);
+    const w = along === "x" ? L : tw, h = along === "x" ? tw : L;
+    const seats = [];
+    const share = Math.min(left, segs * 6 + heads); left -= share;
+    let sides = Math.min(share, segs * 6);
+    for (let i = 0; i < segs * 3; i++) for (const s of [-1, 1]) {
+      if (sides <= 0) break;
+      const o = -segs * 90 + 30 + i * 60, q = s * (tw / 2 + 8);
+      seats.push(along === "x" ? { x: o, y: q, a: s > 0 ? 180 : 0 } : { x: q, y: o, a: s > 0 ? 90 : 270 });
+      sides--;
+    }
+    let hd = share - Math.min(share, segs * 6);
+    for (const s of [-1, 1]) for (let i = 0; i < 3 && hd > 0; i++, hd--) {
+      const o = s * (L / 2 + 8), q = (i - 1) * 60;
+      seats.push(along === "x" ? { x: o, y: q, a: s > 0 ? 90 : 270 } : { x: q, y: o, a: s > 0 ? 180 : 0 });
+    }
+    items.push(item("imperial", { x: cx, y: cy }, { w, h, segs, wide, along, boards: segs * wide + (heads ? 2 : 0), seats }));
+  }
+  return items;
+}
+
+function buildCocktail(cfg, f, ex, N) {
+  const n = Math.min(STOCK.cocktail, Math.max(4, Math.ceil(N / 12)));
+  for (let gap = 420; gap >= 150; gap -= 15) {
+    const slots = roundSlots(f, ex, 90, gap, 120);
+    if (slots.length >= n) {
+      const step = slots.length / n;
+      return Array.from({ length: n }, (_, i) => slots[Math.floor(i * step)]).map(s => item("cocktail", f.pt(s.u, s.v), {}));
+    }
+  }
+  return roundSlots(f, ex, 90, 150, 90).slice(0, n).map(s => item("cocktail", f.pt(s.u, s.v), {}));
+}
+
+const seated = items => items.filter(i => !i.head).reduce((s, i) => s + i.seats.length, 0);
+
+function build(cfg, N, tight) {
+  const front = cfg.front, f = frame(cfg.room, front), ex = extrasItems(cfg, f);
+  const fn = { gala: buildRounds, cabaret: buildRounds, teatro: buildTheatre, escuela: buildSchool, u: buildU, imperial: buildImperial, coctel: buildCocktail }[cfg.setup];
+  const main = fn(cfg, f, ex, N, tight, cfg.room, front);
+  return ex.items.concat(main, gueridons(cfg, f));
+}
+
+const memo = new Map();
+/* aforo óptimo (separaciones verdes y norma de la casa) y máximo (mínimas) */
+function capacity(cfg) {
+  cfg = Object.assign({}, cfg, { p180: 10, p200: 12 });
+  const key = JSON.stringify([cfg.room, cfg.setup, cfg.front, cfg.extras, cfg.headPax, cfg.cabPax, cfg.wide, cfg.drinks]);
+  if (memo.has(key)) return memo.get(key);
+  let opt, max, geo;
+  if (cfg.setup === "coctel") {
+    const b = bounds(cfg.room), m2 = (b.x1 - b.x0) * H / 1e4;
+    geo = opt = Math.floor(m2 / 1.2); max = Math.floor(m2);
+  } else {
+    const headN = cfg.extras.head && cfg.setup !== "imperial" ? (cfg.headPax || 6) : 0;
+    const chairs = STOCK.green + STOCK.white - headN;
+    geo = opt = Math.min(chairs, seated(build(cfg, 600, false)));
+    max = Math.min(chairs, seated(build(cfg, 600, true)));
+    max = Math.max(max, opt);
+    if (cfg.setup === "gala") {
+      opt = Math.min(opt, HOUSE[cfg.room]);
+      if (HOUSE_MAX[cfg.room]) max = Math.min(max, HOUSE_MAX[cfg.room]);
+    }
+  }
+  const r = { opt, max, geo };
+  memo.set(key, r);
+  return r;
+}
+
+function count(items) {
+  const c = { r180: 0, r200: 0, board: 0, cocktail: 0, chairs: 0 };
+  for (const i of items) {
+    if (i.type === "r180") c.r180++;
+    if (i.type === "r200") c.r200++;
+    if (i.type === "cocktail") c.cocktail++;
+    if (["board", "drink", "tech"].includes(i.type)) c.board++;
+    if (i.type === "imperial") c.board += i.boards;
+    c.chairs += i.seats.length;
+  }
+  c.green = Math.min(c.chairs, STOCK.green);
+  c.white = Math.max(0, c.chairs - STOCK.green);
+  return c;
+}
+if (typeof module !== "undefined") module.exports = { build, capacity, count, seated, ROOMS, SETUPS };

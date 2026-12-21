@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex,nofollow">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Montajes Terra</title>
+<meta name="claude:search" content="Planificador de montajes para las salas de reunión Terra. Se elige sala, tipo de montaje y comensales, y dibuja un plano a escala con aforo óptimo y máximo, mobiliario necesario, mesas arrastrables y exportación a imagen.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;600;700;800&display=swap">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<header class="top">
+  <div class="brand">
+    <svg viewBox="0 0 40 28" aria-hidden="true"><rect x="1" y="5" width="11" height="18"/><rect x="14" y="5" width="11" height="18"/><rect x="27" y="5" width="12" height="18"/></svg>
+    <div><h1>Montajes Terra</h1><p>Kimpton Los Monteros Marbella</p><p style="color:#e3c58f;font-weight:700">Uso interno. Aforos pendientes de validar</p></div>
+  </div>
+  <nav class="tabs" role="tablist">
+    <button id="tabPlan" role="tab" aria-selected="true">Plano</button>
+    <button id="tabCap" role="tab" aria-selected="false">Tabla de aforos</button>
+  </nav>
+  <button id="export" class="btn primary">Exportar imagen</button>
+</header>
+
+<main id="viewPlan">
+  <aside class="panel">
+    <section>
+      <h2>Sala</h2>
+      <div id="rooms" class="rooms" role="group" aria-label="Salas Terra"></div>
+      <p id="roomInfo" class="hint"></p>
+    </section>
+    <section>
+      <h2>Montaje</h2>
+      <div id="setups" class="setups"></div>
+      <div id="opts"></div>
+    </section>
+    <section>
+      <h2><label for="pax">Comensales</label></h2>
+      <div class="stepper">
+        <button id="paxLess" aria-label="Quitar 5">−</button>
+        <input id="pax" type="number" min="1" max="500" inputmode="numeric">
+        <button id="paxMore" aria-label="Añadir 5">+</button>
+      </div>
+      <div id="meter" class="meter"><i class="g"></i><i class="a"></i><i class="r"></i><b></b></div>
+      <div class="scale"><button id="useOpt"></button><button id="useMax"></button></div>
+    </section>
+    <section>
+      <h2><label for="front">Miran a</label></h2>
+      <select id="front">
+        <option value="right">Escenario / pantalla (lado Terra 1)</option>
+        <option value="left">Pared de ventanas (lado Terra 3)</option>
+        <option value="top">Galería superior del plano</option>
+        <option value="bottom">Galería inferior del plano</option>
+      </select>
+    </section>
+    <section>
+      <h2>Extras</h2>
+      <div id="extras" class="chips"></div>
+    </section>
+    <section class="event">
+      <h2>Datos del evento</h2>
+      <input id="evName" type="text" placeholder="Nombre del evento" aria-label="Nombre del evento">
+      <input id="evDate" type="date" aria-label="Fecha del evento">
+    </section>
+  </aside>
+
+  <div class="work">
+    <div id="status" class="status" role="status"></div>
+    <div class="stage">
+      <div class="tools">
+        <label for="add">Añadir</label>
+        <select id="add">
+          <option value="">Elegir mueble…</option>
+          <option value="r180">Redonda 180</option>
+          <option value="r200">Redonda 200</option>
+          <option value="board">Tablero 180 × 45</option>
+          <option value="cocktail">Mesa de cóctel</option>
+          <option value="drink">Estación de bebida</option>
+          <option value="gueridon">Gueridón</option>
+        </select>
+        <div id="selTools" class="sel" hidden>
+          <strong id="selName"></strong>
+          <span id="seatEdit" class="seatedit">
+            <label for="chN">Pax en esta mesa</label>
+            <button id="chLess" aria-label="Quitar una silla">−</button>
+            <input id="chN" type="number" min="0" max="20" inputmode="numeric">
+            <button id="chMore" aria-label="Añadir una silla">+</button>
+          </span>
+          <button id="rotate">Girar</button>
+          <button id="remove">Quitar</button>
+        </div>
+        <span id="dragHint" class="hint">Arrastra cualquier mueble para recolocarlo</span>
+        <button id="syncPax" class="btn" hidden></button>
+        <button id="auto" class="btn" hidden>Volver al reparto automático</button>
+      </div>
+      <div class="canvas"><svg id="plan" role="img" aria-label="Plano del montaje"></svg></div>
+      <div class="legend">
+        <span><i style="background:#6f8a4a"></i>Silla verde</span>
+        <span><i class="w"></i>Silla blanca</span>
+        <span><i style="background:#b9863f"></i>Puerta de servicio</span>
+        <span>Cuadrícula de 1 m</span>
+      </div>
+    </div>
+    <div class="facts">
+      <section><h2>Mobiliario</h2><table id="stock"></table></section>
+      <section><h2>Separaciones que aplica</h2><ul id="rules"></ul></section>
+    </div>
+  </div>
+</main>
+
+<main id="viewCap" hidden>
+  <div class="capwrap">
+    <h2>Aforo óptimo y máximo</h2>
+    <p class="hint">Primera cifra, óptimo: se puede ofrecer. Segunda, máximo: consultar antes con F&amp;B. Calculado con los extras marcados en el plano. Pulsa una casilla para verla dibujada.</p>
+    <div class="scroll"><table id="caps"></table></div>
+  </div>
+</main>
+
+<dialog id="preview">
+  <div class="dlgbar"><p id="dlgMsg"></p><button id="dlgClose" class="btn">Cerrar</button></div>
+  <img id="previewImg" alt="Imagen del montaje">
+</dialog>
+
+<script src="engine.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

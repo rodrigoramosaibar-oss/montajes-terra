@@ -1,0 +1,418 @@
+"use strict";
+const $ = id => document.getElementById(id);
+const KEY = "montajes-terra-v1";
+const S = { room: "123", setup: "gala", front: "right", pax: 250, headPax: 6, cabPax: 7, p180: 10, p200: 12, wide: 2, drinks: 2,
+  extras: { bar: true, gueridon: true, head: false, dance: false, dj: false, buffet: false, tech: false },
+  name: "", date: "", manual: null };
+try { const s = JSON.parse(localStorage.getItem(KEY)); if (s && ROOMS[s.room] && SETUPS[s.setup]) Object.assign(S, s); } catch (e) {}
+let items = [], selected = null;
+
+const EXTRAS = { bar: "Barra", drink: "Estación de bebida", gueridon: "Gueridones", head: "Mesa presidencial", dance: "Pista de baile", dj: "DJ", buffet: "Buffet", tech: "Mesa técnica" };
+const NAMES = { r180: "Redonda 180", r200: "Redonda 200", board: "Tablero", cocktail: "Cóctel", gueridon: "Gueridón", bar: "Barra", drink: "Estación de bebida", dance: "Pista", dj: "DJ", buffet: "Buffet", tech: "Técnica", imperial: "Imperial", row: "Fila" };
+const ICONS = {
+  gala: '<circle cx="9" cy="8" r="5"/><circle cx="25" cy="8" r="5"/><circle cx="17" cy="19" r="5"/>',
+  cabaret: '<circle cx="17" cy="13" r="6"/><g stroke="none"><circle cx="7" cy="13" r="2.5"/><circle cx="10" cy="21" r="2.5"/><circle cx="17" cy="23" r="2.5"/><circle cx="24" cy="21" r="2.5"/><circle cx="27" cy="13" r="2.5"/></g><path d="M8 2h18" fill="none" stroke-width="2"/>',
+  teatro: '<path d="M3 8h11M20 8h11M3 15h11M20 15h11M3 22h11M20 22h11" stroke-width="3" stroke-dasharray="3 1"/><path d="M8 2h18" stroke-width="2"/>',
+  escuela: '<path d="M3 9h12M19 9h12M3 19h12M19 19h12" stroke-width="3"/><g stroke="none"><circle cx="6" cy="14" r="1.8"/><circle cx="12" cy="14" r="1.8"/><circle cx="22" cy="14" r="1.8"/><circle cx="28" cy="14" r="1.8"/></g>',
+  u: '<path d="M27 4H8v18h19" fill="none" stroke-width="4"/>',
+  imperial: '<rect x="5" y="9" width="24" height="8"/><g stroke="none"><circle cx="9" cy="4" r="2"/><circle cx="17" cy="4" r="2"/><circle cx="25" cy="4" r="2"/><circle cx="9" cy="22" r="2"/><circle cx="17" cy="22" r="2"/><circle cx="25" cy="22" r="2"/></g>',
+  coctel: '<g stroke="none"><circle cx="7" cy="7" r="3"/><circle cx="24" cy="6" r="3"/><circle cx="16" cy="14" r="3"/><circle cx="8" cy="21" r="3"/><circle cx="27" cy="19" r="3"/></g>'
+};
+const cfg = () => ({ room: S.room, setup: S.setup, front: S.front, extras: S.extras, headPax: S.headPax, cabPax: S.cabPax, p180: S.p180, p200: S.p200, wide: S.wide, drinks: S.drinks });
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
+const esc = t => String(t).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+
+/* ---------- dibujo ---------- */
+const chair = (s, white) => `<g transform="translate(${s.x} ${s.y}) rotate(${s.a})"><rect x="-21" y="-19" width="42" height="40" rx="11" fill="${white ? "#ffffff" : "#6f8a4a"}" stroke="${white ? "#63706b" : "#4d6232"}" stroke-width="3"/><rect x="-21" y="-27" width="42" height="10" rx="5" fill="${white ? "#63706b" : "#3f5229"}"/></g>`;
+const txt = (x, y, t, size, fill, extra = "") => `<text x="${x}" y="${y}" font-family="Schibsted Grotesk, sans-serif" font-size="${size}" fill="${fill}" text-anchor="middle" dominant-baseline="central" ${extra}>${esc(t)}</text>`;
+
+function shape(it, label) {
+  const w = it.w, h = it.h;
+  switch (it.type) {
+    case "r180": case "r200": {
+      const r = it.type === "r200" ? 100 : 90;
+      return `<circle r="${r}" fill="#fffdf9" stroke="#8a7a5c" stroke-width="4"/><circle r="${r - 14}" fill="none" stroke="#e6dcc6" stroke-width="3"/>`;
+    }
+    case "cocktail": return `<circle r="45" fill="#fffdf9" stroke="#8a7a5c" stroke-width="4"/>`;
+    case "board": return `<rect x="-90" y="-22.5" width="180" height="45" fill="#fffdf9" stroke="#8a7a5c" stroke-width="4"/>`;
+    case "imperial": {
+      let g = `<rect x="${-w / 2}" y="${-h / 2}" width="${w}" height="${h}" fill="#fffdf9" stroke="#8a7a5c" stroke-width="4"/>`;
+      const x = it.along === "x", L = x ? w : h, head = it.boards > it.segs * it.wide ? 45 : 0;
+      for (let i = 0; i <= it.segs; i++) { const p = -L / 2 + head + i * 180; g += x ? `<path d="M${p} ${-h / 2}V${h / 2}" stroke="#cdbf9f" stroke-width="3"/>` : `<path d="M${-w / 2} ${p}H${w / 2}" stroke="#cdbf9f" stroke-width="3"/>`; }
+      return g;
+    }
+    case "row": return "";
+    case "dance": return `<rect x="${-w / 2}" y="${-h / 2}" width="${w}" height="${h}" fill="url(#parquet)" stroke="#8a6b3c" stroke-width="5"/>${txt(0, 0, "Pista de baile", 40, "#5d451f", 'font-weight="700"')}`;
+    case "gueridon": return `<rect x="-30" y="-30" width="60" height="60" rx="6" fill="#fff" stroke="#14302a" stroke-width="4"/>${txt(0, 2, "G", 34, "#14302a", 'font-weight="700"')}`;
+    default: {
+      const fill = it.type === "buffet" ? "#d9c7a3" : "#2c574b", ink = it.type === "buffet" ? "#3d2f12" : "#fff";
+      return `<rect x="${-w / 2}" y="${-h / 2}" width="${w}" height="${h}" rx="8" fill="${fill}"/>`;
+    }
+  }
+}
+function drawItem(it, idx, num, greenLeft, flag, sel) {
+  const seats = it.seats.map(s => chair(s, greenLeft.n-- <= 0)).join("");
+  const r = it.rot || 0;
+  let extra = "";
+  if (num) extra += txt(it.x, it.y - (it.seats.length ? 12 : 0), num, 46, "#14302a", 'font-weight="800"') + (it.seats.length ? txt(it.x, it.y + 32, it.seats.length + " pax", 28, "#5d6b66") : "");
+  if (["bar", "drink", "dj", "buffet", "tech"].includes(it.type)) {
+    const vert = (r % 180 === 90) !== (it.h > it.w);
+    extra += txt(0, 0, it.label, 34, it.type === "buffet" ? "#3d2f12" : "#fff", `font-weight="700" transform="translate(${it.x} ${it.y}) rotate(${vert ? -90 : 0})"`);
+  }
+  const hw = it.type === "row" ? it.w / 2 + 8 : it.w ? it.w / 2 + 14 : it.type === "board" ? 104 : it.type === "cocktail" ? 60 : 114;
+  const hh = it.type === "row" ? 36 : it.h ? it.h / 2 + 14 : it.type === "board" ? 36 : hw;
+  const round = it.type[0] === "r" && it.type !== "row" || it.type === "cocktail";
+  const mark = (stroke, dash, pad) => round
+    ? `<circle r="${(it.type === "r200" ? 100 : it.type === "r180" ? 90 : 45) + pad}" fill="none" stroke="${stroke}" stroke-width="9" ${dash}/>`
+    : `<rect x="${-hw - pad / 3}" y="${-hh - pad / 3}" width="${(hw + pad / 3) * 2}" height="${(hh + pad / 3) * 2}" rx="12" fill="none" stroke="${stroke}" stroke-width="9" ${dash}/>`;
+  return `<g class="mv" data-i="${idx}" transform="translate(${it.x} ${it.y})"><g transform="rotate(${r})"><rect x="${-hw}" y="${-hh}" width="${hw * 2}" height="${hh * 2}" fill="transparent"/>${seats}${shape(it)}${flag ? mark(flag === 2 ? "#b23a2e" : "#d08a12", "", 6) : ""}${sel ? mark("#b9863f", 'stroke-dasharray="22 12"', 40) : ""}</g></g>${extra ? `<g pointer-events="none">${extra}</g>` : ""}`;
+}
+
+function roomLayer(room) {
+  const inRoom = k => room.includes(k);
+  let g = `<defs><pattern id="grid" width="100" height="100" patternUnits="userSpaceOnUse"><path d="M100 0H0V100" fill="none" stroke="#e4e1d6" stroke-width="2"/></pattern><pattern id="parquet" width="60" height="60" patternUnits="userSpaceOnUse"><rect width="60" height="60" fill="#e9d2a8"/><path d="M0 0H60M0 30H60M30 0V30M0 30V60" stroke="#c9a96f" stroke-width="3" fill="none"/></pattern></defs>`;
+  g += `<rect x="0" y="-150" width="2450" height="140" fill="#e9ede9"/><rect x="0" y="1530" width="2450" height="140" fill="#e9ede9"/>`;
+  g += txt(75, -95, "Galería", 34, "#73827c") + txt(75, 1615, "Galería", 34, "#73827c");
+  const names = { 1: "Terra 1", 2: "Terra 2", 3: "Terra 3" };
+  for (const k of ["3", "2", "1"]) {
+    const [a, b] = SEG[k], on = inRoom(k);
+    g += `<rect x="${a}" y="0" width="${b - a}" height="${H}" fill="${on ? "#faf8f1" : "#d9dfdb"}"/>`;
+    if (on) g += `<rect x="${a}" y="0" width="${b - a}" height="${H}" fill="url(#grid)"/>`;
+    g += txt((a + b) / 2, -190, names[k], 52, on ? "#14302a" : "#8b9893", 'font-weight="800"');
+  }
+  /* escenario y pantalla */
+  g += `<rect x="2450" y="360" width="430" height="800" fill="${inRoom("1") ? "#2e4a3a" : "#c5ccc8"}" stroke="#14302a" stroke-width="8"/><path d="M2450 360h70M2450 1160h70" stroke="#b9863f" stroke-width="18"/>`;
+  g += txt(2665, 760, "Escenario", 48, inRoom("1") ? "#fff" : "#6b7772", 'font-weight="700" transform="rotate(-90 2665 760)"');
+  if (inRoom("1")) g += `<path d="M2425 480V1040" stroke="#14302a" stroke-width="12" stroke-dasharray="40 18"/>`;
+  /* muros y ventanas */
+  g += `<rect x="0" y="0" width="2450" height="${H}" fill="none" stroke="#14302a" stroke-width="18"/>`;
+  g += `<path d="M0 130V560M0 690V830M0 960V1390" stroke="#8fc0d0" stroke-width="22"/>`;
+  g += txt(-55, 760, "Ventanas", 36, "#73827c", 'transform="rotate(-90 -55 760)"');
+  for (const x of [808, 1652]) {
+    const joined = x === 808 ? inRoom("3") && inRoom("2") : inRoom("2") && inRoom("1");
+    g += joined ? `<path d="M${x} 0V${H}" stroke="#9aa8a2" stroke-width="6" stroke-dasharray="30 24"/>` : `<path d="M${x} 0V${H}" stroke="#14302a" stroke-width="18"/>`;
+  }
+  /* puertas dobles hacia las galerías */
+  for (const [x, w] of DOORS) {
+    const h = w / 2;
+    g += `<path d="M${x} 0h${w}M${x} ${H}h${w}" stroke="#faf8f1" stroke-width="22"/>`;
+    g += `<path d="M${x} 0v${-h}A${h} ${h} 0 0 1 ${x + h} 0M${x + w} 0v${-h}A${h} ${h} 0 0 0 ${x + h} 0M${x} ${H}v${h}A${h} ${h} 0 0 0 ${x + h} ${H}M${x + w} ${H}v${h}A${h} ${h} 0 0 1 ${x + h} ${H}" fill="none" stroke="#7d8b86" stroke-width="4"/>`;
+  }
+  g += `<path d="M2450 1270V1366" stroke="#b9863f" stroke-width="28"/>`;
+  return g;
+}
+
+/* ---------- comprobaciones ---------- */
+function checks() {
+  const flags = items.map(() => 0), msgs = new Set(), b = bounds(S.room);
+  const flag = (i, l) => flags[i] = Math.max(flags[i], l);
+  const isRound = t => t.type === "r180" || t.type === "r200";
+  items.forEach((a, i) => {
+    if (a.x < b.x0 || a.x > b.x1 || a.y < 0 || a.y > H) { flag(i, 2); msgs.add("Hay muebles fuera de la sala."); }
+    if (isRound(a)) {
+      const r = a.type === "r200" ? 100 : 90;
+      const wall = Math.min(a.x - b.x0, b.x1 - a.x, a.y, H - a.y) - r;
+      if (wall < 80) { flag(i, 1); msgs.add("Alguna mesa queda a menos de 80 cm de la pared."); }
+      const n = a.seats.length, std = a.type === "r200" ? 12 : 10, top = a.type === "r200" ? 14 : 12;
+      if (n > top) { flag(i, 2); msgs.add(`Una redonda supera las ${top} sillas.`); }
+      else if (n > std) { flag(i, 1); msgs.add(a.type === "r200" ? "Con 14 en la de 200: excepcional y con silla blanca." : "Hay redondas de 180 con más de 10: van justas."); }
+      items.forEach((c, j) => {
+        if (j <= i || !isRound(c)) return;
+        const gap = Math.hypot(a.x - c.x, a.y - c.y) - r - (c.type === "r200" ? 100 : 90);
+        if (gap < 135) { flag(i, 2); flag(j, 2); msgs.add("Mesas a menos de 137 cm entre sí (en rojo)."); }
+        else if (gap < 158) { flag(i, 1); flag(j, 1); msgs.add("Mesas entre 137 y 160 cm: paso justo (en ámbar)."); }
+      });
+    }
+  });
+  return { flags, msgs: [...msgs] };
+}
+
+/* ---------- render ---------- */
+function regen() { S.manual = null; selected = null; items = build(cfg(), S.pax, false); if (seated(items) < Math.min(S.pax, capacity(cfg()).max) && S.setup !== "coctel") { const t = build(cfg(), S.pax, true); if (seated(t) > seated(items)) items = t; } }
+
+function planSVG(flags, sel) {
+  const green = { n: STOCK.green };
+  let num = 0;
+  const numbered = items.map(it => ["r180", "r200", "cocktail"].includes(it.type) ? 1 : 0);
+  const order = items.map((it, i) => i).filter(i => numbered[i]).sort((a, b) => items[b].x - items[a].x || items[a].y - items[b].y);
+  const label = {}; order.forEach(i => label[i] = ++num);
+  const layer = t => t === "dance" ? 0 : t === "gueridon" ? 2 : 1;
+  /* las sillas verdes van delante; las blancas, al fondo */
+  const f = frame(S.room, S.front), far = it => { const o = f.pt(0, f.W / 2); return S.front === "right" || S.front === "left" ? Math.abs(it.x - o.x) : Math.abs(it.y - o.y); };
+  const greens = {};
+  items.map((it, i) => i).sort((a, b) => far(items[a]) - far(items[b])).forEach(i => { greens[i] = { n: green.n }; green.n -= items[i].seats.length; });
+  return roomLayer(S.room) + items.map((it, i) => [it, i]).sort((a, b) => layer(a[0].type) - layer(b[0].type))
+    .map(([it, i]) => drawItem(it, i, label[i], greens[i], flags[i], sel === i)).join("");
+}
+
+function drawPlan() {
+  const { flags } = checks();
+  $("plan").setAttribute("viewBox", "-110 -240 3010 1930");
+  $("plan").innerHTML = planSVG(flags, selected);
+}
+
+function refresh() {
+  const cap = capacity(cfg()), c = count(items), chk = checks();
+  const headPax = items.filter(i => i.head).reduce((s, i) => s + i.seats.length, 0);
+  const placed = S.setup === "coctel" ? S.pax : seated(items);
+  document.querySelectorAll("#rooms button").forEach(b => b.setAttribute("aria-pressed", S.room.includes(b.dataset.k)));
+  document.querySelectorAll("#setups button").forEach(b => b.setAttribute("aria-pressed", b.dataset.k === S.setup));
+  document.querySelectorAll("#extras button").forEach(b => { b.setAttribute("aria-pressed", !!S.extras[b.dataset.k]); b.hidden = b.dataset.k === "head" && S.setup === "imperial"; });
+  const bb = bounds(S.room);
+  $("roomInfo").textContent = `${ROOMS[S.room]}: ${((bb.x1 - bb.x0) / 100).toFixed(2).replace(".", ",")} × 15,20 m, ${Math.round((bb.x1 - bb.x0) * H / 1e4)} m²`;
+  if (document.activeElement !== $("pax")) $("pax").value = S.pax;
+  $("front").value = S.front;
+
+  const top = Math.max(cap.max * 1.15, S.pax * 1.05, 10);
+  const m = $("meter").children;
+  m[0].style.width = cap.opt / top * 100 + "%"; m[1].style.width = (cap.max - cap.opt) / top * 100 + "%"; m[2].style.flex = "1";
+  m[3].style.left = Math.min(100, S.pax / top * 100) + "%";
+  $("useOpt").textContent = "Óptimo " + cap.opt; $("useMax").textContent = "Máximo " + cap.max;
+
+  let level = S.pax <= cap.opt ? 0 : S.pax <= cap.max ? 1 : 2;
+  const notes = [];
+  if (S.pax > cap.max) notes.push(`El máximo para este montaje es ${cap.max}. No ofrecer.`);
+  else if (level === 1) notes.push(`Supera el óptimo (${cap.opt}). Consultar con F&B antes de confirmar.`);
+  if (S.setup !== "coctel" && placed < S.pax) {
+    level = Math.max(level, S.manual ? 1 : 2);
+    notes.push(S.manual ? `Faltan ${S.pax - placed} por sentar.` : `En el plano caben ${placed} de ${S.pax}.`);
+  }
+  if (S.setup !== "coctel" && placed > cap.opt) level = Math.max(level, placed > cap.max ? 2 : 1);
+  if (S.setup !== "coctel" && S.manual && placed > S.pax) notes.push(`Hay ${placed - S.pax} sillas de más.`);
+  const over = c.r180 > STOCK.r180 || c.r200 > STOCK.r200 || c.board > STOCK.board || c.cocktail > STOCK.cocktail || c.white > STOCK.white;
+  if (over) { level = 2; notes.push("Falta mobiliario en el almacén (ver tabla)."); }
+  if (c.white > 0) notes.push(`Se mezclan sillas: ${c.green} verdes y ${c.white} ${c.white === 1 ? "blanca" : "blancas"}.`);
+  const stations = items.filter(i => i.type === "drink").length;
+  if (S.extras.drink && !S.manual && stations < S.drinks) notes.push(`Solo hay hueco para ${stations} de las ${S.drinks} estaciones de bebida.`);
+  if (!S.manual && ["teatro", "escuela"].includes(S.setup) && placed > S.pax) notes.push(`Se montan ${placed} para que los dos lados del pasillo queden iguales.`);
+  chk.msgs.forEach(t => notes.push(t));
+  if (chk.flags.includes(2)) level = 2; else if (chk.flags.includes(1)) level = Math.max(level, 1);
+  if (S.setup === "coctel") notes.push("Sin aforo de licencia cargado: confirmarlo antes de vender.");
+  if (!notes.length) notes.push("Cumple separaciones y hay mobiliario suficiente.");
+  $("status").className = "status" + (level === 1 ? " warn" : level === 2 ? " bad" : "");
+  $("status").innerHTML = `<strong>${["Se puede ofrecer", "Consultar con F&B", "No ofrecer así"][level]}</strong><p>${notes.map(esc).join(" ")}</p>`;
+
+  $("syncPax").hidden = S.setup === "coctel" || !S.manual || placed === S.pax || !placed;
+  $("syncPax").textContent = `Dejarlo en ${placed} comensales`;
+
+  const rows = [["Redonda 180 cm", c.r180, STOCK.r180], ["Redonda 200 cm", c.r200, STOCK.r200], ["Tablero 180 × 45", c.board, STOCK.board], ["Mesa de cóctel", c.cocktail, STOCK.cocktail], ["Silla verde", c.green, STOCK.green], ["Silla blanca", c.white, STOCK.white]];
+  $("stock").innerHTML = rows.filter(r => r[1] > 0).map(r => `<tr class="${r[1] > r[2] ? "over" : ""}"><td>${r[0]}</td><td><b>${r[1]}</b> de ${r[2]}</td></tr>`).join("")
+    + (headPax ? `<tr><td>Presidencia (aparte de los ${S.pax})</td><td><b>${headPax}</b> pax</td></tr>` : "");
+  const R = {
+    gala: ["160 cm entre mesas (mínimo 137)", "90 cm a la pared", `${S.p180} pax en la de 180, ${S.p200} en la de 200`],
+    cabaret: ["160 cm entre mesas (mínimo 137)", "Sillas en arco, nadie de espaldas", `${S.cabPax} pax por mesa`],
+    teatro: ["Lados del pasillo simétricos (se redondea hacia arriba)", "55 cm por silla, 100 cm entre filas", "Pasillo central de 150 cm (mínimo 120)", "Laterales de 100 cm"],
+    escuela: ["Lados del pasillo simétricos (se redondea hacia arriba)", "3 pax por tablero", "150 cm entre filas (mínimo 135)", "Pasillos de 120 cm"],
+    u: ["3 pax por tablero, 1 extra en cada esquina del fondo", "Sillas solo por fuera"],
+    imperial: ["60 cm por comensal", S.wide === 4 ? "4 tableros de ancho, con cabeceras" : "2 tableros de ancho, sin cabeceras"],
+    coctel: ["Óptimo 1,2 m² por persona, máximo 1 m²", "Una mesa por cada 12 personas (tope 25)"]
+  };
+  $("rules").innerHTML = R[S.setup].map(t => `<li>${t}</li>`).join("");
+
+  $("auto").hidden = !S.manual;
+  $("dragHint").hidden = selected !== null;
+  $("selTools").hidden = selected === null;
+  if (selected !== null) {
+    const it = items[selected];
+    $("selName").textContent = NAMES[it.type] + "";
+    const can = ["r180", "r200", "board", "row"].includes(it.type);
+    $("seatEdit").hidden = !can;
+    if (document.activeElement !== $("chN")) $("chN").value = it.seats.length;
+  }
+  drawPlan();
+  save();
+}
+function change() { regen(); drawOpts(); refresh(); }
+function touched() { S.manual = items; refresh(); }
+
+/* ---------- controles ---------- */
+for (const k of ["3", "2", "1"]) {
+  const b = document.createElement("button"); b.dataset.k = k;
+  b.innerHTML = `Terra ${k}<small>${{ 1: 121, 2: 128, 3: 123 }[k]} m²</small>`;
+  b.onclick = () => {
+    let set = new Set(S.room.split(""));
+    if (set.has(k)) set.delete(k); else set.add(k);
+    let r = [...set].sort().join("");
+    if (r === "13") r = "123";
+    if (!r) return;
+    S.room = r; change();
+  };
+  $("rooms").appendChild(b);
+}
+for (const [k, name] of Object.entries(SETUPS)) {
+  const b = document.createElement("button"); b.dataset.k = k;
+  b.innerHTML = `<svg viewBox="0 0 34 26" aria-hidden="true">${ICONS[k]}</svg>${name}`;
+  b.onclick = () => { S.setup = k; change(); };
+  $("setups").appendChild(b);
+}
+for (const [k, name] of Object.entries(EXTRAS)) {
+  const b = document.createElement("button"); b.dataset.k = k; b.textContent = name;
+  b.onclick = () => { S.extras[k] = !S.extras[k]; change(); };
+  $("extras").appendChild(b);
+}
+function drawOpts() {
+  const o = $("opts");
+  const pick = (id, label, vals, cur) => `<label for="${id}">${label}</label><select id="${id}">${vals.map(([v, t]) => `<option value="${v}"${v == cur ? " selected" : ""}>${t}</option>`).join("")}</select>`;
+  let h = "";
+  const nums = (a, b) => Array.from({ length: b - a + 1 }, (_, i) => [a + i, a + i]);
+  if (S.setup === "gala") h += pick("p180", "Pax en redonda de 180", nums(8, 12), S.p180) + pick("p200", "Pax en redonda de 200", nums(10, 14), S.p200);
+  if (S.setup === "cabaret") h += pick("cabPax", "Pax por mesa", [[6, 6], [7, 7], [8, 8]], S.cabPax);
+  if (S.setup === "imperial") h += pick("wide", "Ancho", [[2, "2 tableros, sin cabecera"], [4, "4 tableros, con cabeceras"]], S.wide);
+  if (S.extras.drink) h += pick("drinks", "Estaciones de bebida", [1, 2, 3, 4].map(n => [n, n]), S.drinks);
+  if (S.extras.head && S.setup !== "imperial") h += pick("headPax", "Presidencia", [[3, 3], [6, 6], [9, 9]], S.headPax);
+  o.innerHTML = h;
+  o.querySelectorAll("select").forEach(s => s.onchange = () => { S[s.id] = +s.value; change(); });
+}
+const setPax = n => { S.pax = Math.max(1, Math.min(500, Math.round(n) || 1)); change(); };
+$("paxLess").onclick = () => setPax(S.pax - 5);
+$("paxMore").onclick = () => setPax(S.pax + 5);
+$("pax").onchange = e => setPax(+e.target.value);
+$("useOpt").onclick = () => setPax(capacity(cfg()).opt);
+$("useMax").onclick = () => setPax(capacity(cfg()).max);
+$("front").onchange = e => { S.front = e.target.value; change(); };
+$("evName").value = S.name; $("evDate").value = S.date;
+$("evName").oninput = e => { S.name = e.target.value; save(); };
+$("evDate").onchange = e => { S.date = e.target.value; save(); };
+$("auto").onclick = change;
+
+/* ---------- arrastrar y editar ---------- */
+const svg = $("plan");
+const point = e => new DOMPoint(e.clientX, e.clientY).matrixTransform(svg.getScreenCTM().inverse());
+let drag = null;
+svg.addEventListener("pointerdown", e => {
+  const g = e.target.closest(".mv");
+  if (!g) { if (selected !== null) { selected = null; refresh(); } return; }
+  const i = +g.dataset.i, p = point(e);
+  selected = i; drag = { i, dx: items[i].x - p.x, dy: items[i].y - p.y, moved: false, x: p.x, y: p.y };
+  svg.setPointerCapture(e.pointerId); e.preventDefault(); refresh();
+});
+svg.addEventListener("pointermove", e => {
+  if (!drag) return;
+  const p = point(e);
+  if (!drag.moved && Math.hypot(p.x - drag.x, p.y - drag.y) < 8) return;
+  drag.moved = true;
+  const it = items[drag.i];
+  it.x = Math.round((p.x + drag.dx) / 5) * 5; it.y = Math.round((p.y + drag.dy) / 5) * 5;
+  drawPlan();
+});
+const end = () => { if (drag && drag.moved) { drag = null; touched(); } drag = null; };
+svg.addEventListener("pointerup", end);
+svg.addEventListener("pointercancel", end);
+
+function seatFor(it, n) {
+  if (it.type === "r180" || it.type === "r200") {
+    const d = it.type === "r200" ? 200 : 180;
+    it.seats = S.setup === "cabaret" ? seatsRound(d, n, 60, 300) : seatsRound(d, n);
+  } else if (it.type === "board") {
+    const side = it.seats[0] ? Math.sign(it.seats[0].y) || 1 : 1;
+    it.seats = Array.from({ length: n }, (_, i) => ({ x: (i - (n - 1) / 2) * 60, y: 52 * side, a: side > 0 ? 180 : 0 }));
+  } else if (it.type === "row") {
+    const sw = 55; it.w = n * sw; it.seats = Array.from({ length: n }, (_, i) => ({ x: (i - (n - 1) / 2) * sw, y: 0, a: 180 }));
+  }
+}
+const setSeats = n => {
+  const it = items[selected], max = it.type === "board" ? 3 : it.type === "row" ? 20 : 14;
+  seatFor(it, Math.max(0, Math.min(max, Math.round(n) || 0))); touched();
+};
+$("chLess").onclick = () => setSeats(items[selected].seats.length - 1);
+$("chMore").onclick = () => setSeats(items[selected].seats.length + 1);
+$("chN").onchange = e => { setSeats(+e.target.value); e.target.value = items[selected].seats.length; };
+/* el total pasa a ser el del plano sin perder los cambios a mano */
+$("syncPax").onclick = () => { S.pax = seated(items); refresh(); };
+const rotate = () => { items[selected].rot = (items[selected].rot + 45) % 360; touched(); };
+const remove = () => { items.splice(selected, 1); selected = null; touched(); };
+$("rotate").onclick = rotate;
+$("remove").onclick = remove;
+document.addEventListener("keydown", e => {
+  if (selected === null || /INPUT|SELECT/.test(e.target.tagName)) return;
+  const step = e.shiftKey ? 50 : 10, it = items[selected];
+  const move = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] }[e.key];
+  if (move) { e.preventDefault(); it.x += move[0]; it.y += move[1]; touched(); }
+  else if (e.key === "Delete" || e.key === "Backspace") { e.preventDefault(); remove(); }
+  else if (e.key.toLowerCase() === "r") rotate();
+});
+$("add").onchange = e => {
+  const type = e.target.value; e.target.value = ""; if (!type) return;
+  const b = bounds(S.room);
+  const it = item(type, { x: (b.x0 + b.x1) / 2, y: H / 2 }, type === "gueridon" ? { w: 60, h: 60, label: "G" } : {});
+  it.id = Date.now();
+  if (type === "drink") { Object.assign(it, { w: 180, h: 45, label: "Bebidas" }); }
+  if (type === "gueridon") { it.x = b.x0 + 40; it.y = H / 2; }
+  if (type === "r180" || type === "r200") seatFor(it, type === "r200" ? 12 : 10);
+  if (type === "board") { it.seats = [{ x: 0, y: 52, a: 180 }]; seatFor(it, 3); }
+  items.push(it); selected = items.length - 1; touched();
+};
+
+/* ---------- tabla de aforos ---------- */
+function drawCaps() {
+  const keys = ["1", "2", "3", "12", "23", "123"];
+  let h = `<thead><tr><th>Montaje</th>${keys.map(k => `<th>${ROOMS[k]}</th>`).join("")}</tr></thead><tbody>`;
+  for (const [s, name] of Object.entries(SETUPS)) {
+    h += `<tr><th scope="row">${name}</th>` + keys.map(k => {
+      const c = capacity({ ...cfg(), room: k, setup: s });
+      return `<td><button data-r="${k}" data-s="${s}" aria-label="${name}, ${ROOMS[k]}: óptimo ${c.opt}, máximo ${c.max}"><b>${c.opt}</b> / <span>${c.max}</span></button></td>`;
+    }).join("") + "</tr>";
+  }
+  $("caps").innerHTML = h + "</tbody>";
+}
+$("caps").onclick = e => {
+  const b = e.target.closest("button"); if (!b) return;
+  S.room = b.dataset.r; S.setup = b.dataset.s; S.p180 = 10; S.p200 = 12; S.pax = capacity(cfg()).opt; tab(false); change();
+};
+function tab(cap) {
+  $("viewPlan").hidden = cap; $("viewCap").hidden = !cap;
+  $("tabPlan").setAttribute("aria-selected", !cap); $("tabCap").setAttribute("aria-selected", cap);
+  $("export").hidden = cap;
+  if (cap) drawCaps();
+}
+$("tabPlan").onclick = () => tab(false);
+$("tabCap").onclick = () => tab(true);
+
+/* ---------- exportar (A4 apaisado) ---------- */
+function exportSVG() {
+  const c = count(items), W = 3508, Hh = 2480;
+  const date = S.date ? S.date.split("-").reverse().join("/") : "";
+  const stock = [["redondas de 180", c.r180], ["redondas de 200", c.r200], ["tableros", c.board], ["mesas de cóctel", c.cocktail], ["sillas verdes", c.green], ["sillas blancas", c.white], ["gueridones", items.filter(i => i.type === "gueridon").length], ["estaciones de bebida (incluidas en tableros)", items.filter(i => i.type === "drink").length]].filter(r => r[1]).map(r => `${r[1]} ${r[0]}`);
+  const t = (x, y, s, size, fill, w = 400, anchor = "start") => `<text x="${x}" y="${y}" font-family="Arial, sans-serif" font-size="${size}" font-weight="${w}" fill="${fill}" text-anchor="${anchor}">${esc(s)}</text>`;
+  const st = $("status").querySelector("strong").textContent;
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${Hh}" viewBox="0 0 ${W} ${Hh}"><rect width="${W}" height="${Hh}" fill="#fff"/><rect width="${W}" height="260" fill="#14302a"/><rect y="260" width="${W}" height="12" fill="#b9863f"/>`
+    + t(100, 125, S.name || `${SETUPS[S.setup]} en ${ROOMS[S.room]}`, 84, "#fff", 700) + t(100, 205, [date, ROOMS[S.room], SETUPS[S.setup]].filter(Boolean).join("   |   "), 46, "#cfdcd7")
+    + t(W - 100, 140, `${S.pax} pax`, 110, "#fff", 700, "end") + t(W - 100, 215, "Kimpton Los Monteros Marbella", 40, "#e3c58f", 400, "end")
+    + `<svg x="100" y="320" width="${W - 200}" height="1850" viewBox="-110 -240 3010 1930">${planSVG(items.map(() => 0), null)}</svg>`
+    + `<path d="M100 2200H${W - 100}" stroke="#14302a" stroke-width="4"/>` + t(100, 2285, "Mobiliario", 46, "#14302a", 700) + t(100, 2355, stock.join(",  "), 44, "#17221f")
+    + t(100, 2430, `Estado: ${st}. Plano orientativo a escala; medidas pendientes de validar en sala.`, 36, "#5d6b66") + `</svg>`;
+}
+async function makePNG() {
+  const url = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(exportSVG());
+  const img = new Image(); img.src = url; await img.decode();
+  const cv = document.createElement("canvas"); cv.width = 3508; cv.height = 2480;
+  cv.getContext("2d").drawImage(img, 0, 0);
+  return new Promise(res => cv.toBlob(res, "image/png"));
+}
+let dl = null;
+window.claude?.use?.("downloads").then(d => dl = d);
+function showPreview(blob, msg) {
+  const r = new FileReader();
+  r.onload = () => { $("previewImg").src = r.result; $("dlgMsg").textContent = msg; $("preview").showModal(); };
+  r.readAsDataURL(blob);
+}
+$("export").onclick = async () => {
+  selected = null; refresh();
+  let blob;
+  try { blob = await makePNG(); } catch (e) { $("status").innerHTML = "<strong>No se pudo crear la imagen</strong><p>Recarga la página y vuelve a exportar.</p>"; return; }
+  const file = `montaje-${S.setup}-terra-${S.room}-${S.pax}pax.png`;
+  if (dl) {
+    try { await dl.save({ filename: file, data: blob }); return; }
+    catch (e) { showPreview(blob, "No se ha descargado. Mantén pulsada la imagen o usa el botón derecho para guardarla."); return; }
+  }
+  if (!window.claude) { // fuera de Claude: descarga normal del navegador
+    const l = document.createElement("a"); l.href = URL.createObjectURL(blob); l.download = file; l.click();
+    setTimeout(() => URL.revokeObjectURL(l.href), 1000); return;
+  }
+  showPreview(blob, "Guarda la imagen con el botón derecho (o manteniéndola pulsada) e imprímela en A4 apaisado.");
+};
+$("dlgClose").onclick = () => $("preview").close();
+
+/* ---------- arranque ---------- */
+drawOpts();
+if (Array.isArray(S.manual)) { items = S.manual; refresh(); } else { regen(); refresh(); }
