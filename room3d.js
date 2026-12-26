@@ -17,7 +17,7 @@ const G = (key, make) => { if (!geoCache.has(key)) { const g = make(); g.userDat
 const boxG = (w, h, d) => G(`b${w}/${h}/${d}`, () => new THREE.BoxGeometry(w, h, d));
 const cylG = (r, h, seg = 40) => G(`c${r}/${h}`, () => new THREE.CylinderGeometry(r, r, h, seg));
 
-const FLOOR3 = { s1: "carpet", s2: "carpet", s3: "carpet", esc: "check", pi: "stone", pn: "stone", jr: "zellige", jt: "stone", az: "zellige", l1: "zellige", l2: "zellige", at: "stone", lv: "terrazzo", lb: "terrazzo", pc: "stone" };
+const FLOOR3 = { s1: "carpet", s2: "carpet", s3: "carpet", esc: "check", pi: "stone", pn: "stone", gs: "stone", gi: "stone", jr: "zellige", jt: "stone", az: "zellige", l1: "zellige", l2: "zellige", at: "stone", lv: "terrazzo", lb: "terrazzo", pc: "stone" };
 function gridTexture(kind = "carpet") {
   const c = document.createElement("canvas"); c.width = c.height = 256;
   const x = c.getContext("2d"), R = (f, a, b, w, h) => { x.fillStyle = f; x.fillRect(a, b, w, h); }, L = (col, w) => { x.strokeStyle = col; x.lineWidth = w; x.strokeRect(0, 0, 256, 256); };

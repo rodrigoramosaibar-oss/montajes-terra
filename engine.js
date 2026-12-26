@@ -6,7 +6,7 @@ const ROOMS = {
   "12": "Terra 1 + 2", "23": "Terra 2 + 3", "123": "Terra 1 + 2 + 3",
   s1: "Studio 1", s2: "Studio 2", s3: "Studio 3", tz: "Terraza",
   jr: "Jara (restaurante)", jt: "Jara Terrace", az: "Azul Lounge", esc: "Escondido Rooftop", pi: "Piscina",
-  lv: "Living", lb: "Library", l1: "Lounge Bar 1", l2: "Lounge Bar 2", at: "Terraza de Azul", pc: "Patio interior", pn: "Paseo norte de la piscina"
+  lv: "Living", lb: "Library", l1: "Lounge Bar 1", l2: "Lounge Bar 2", at: "Terraza de Azul", pc: "Patio interior", pn: "Paseo norte de la piscina", gs: "Galería superior de Terra", gi: "Galería inferior de Terra"
 };
 /* Terraza contigua a Terra 3 (su pared derecha). cm, estimados a escala sobre el plano del hotel (±1 m). */
 const TERRACE = { x: 2350, y: 2070, fixed: [
@@ -72,17 +72,24 @@ const jtF = cv(175, 45, 50.6), jtZ = cvz(175, 45, 50.6);
 const JT_ZONES = [jtZ(480, 45, 750, 230), jtZ(400, 230, 750, 330), jtZ(300, 330, 750, 430), jtZ(200, 430, 750, 560), jtZ(180, 560, 750, 720), jtZ(250, 720, 750, 850)];
 const JT = { x: 1136, y: 1610 };
 JT.fixed = fromZones(JT.x, JT.y, JT_ZONES, [[380, 240], [400, 470], [560, 465], [295, 635], [490, 710]].map(([x, y]) => jtF("planter", x - 55, y - 55, x + 55, y + 55)));
-/* Jara (restaurante): interior 29,6 × 20,2 m (recorte 3×). Fijos: columnas, dos estaciones de buffet y tabiques de servicio; las bancadas se retiran. */
-const jItem = (k, a, b, c, d, name) => ({ k, x0: a, y0: b, x1: c, y1: d, name });
-const jCol = ([a, b]) => jItem("col", a - 10, b - 10, a + 10, b + 10);
-const JRM = mk({ ox: 0, oy: 0, s: 37.95, outline: rectPx(70, 62, 1195, 829), items: [
-  jItem("buffet", 975, 110, 1125, 285, "Buffet frío"), jItem("buffet", 985, 725, 1150, 765, "Buffet caliente"),
-  jItem("service", 65, 620, 258, 829, "Servicio"), jItem("service", 1155, 262, 1195, 829, "Servicio y aseos")
-].concat([[600, 168], [768, 168], [990, 168], [373, 278], [512, 278], [600, 278], [768, 278], [990, 278], [240, 388], [373, 388], [512, 388], [600, 388], [768, 388], [990, 390], [768, 448], [240, 503], [373, 503], [512, 503], [600, 503], [768, 503], [240, 608], [512, 608], [768, 608], [990, 608], [240, 720], [373, 720], [512, 720], [768, 720], [512, 775], [768, 768], [990, 775]].map(jCol)) });
-/* Azul Lounge (cóctel bar): 8,8 × 17,4 m con barra isla, dos escaleras y asiento fijo del lado este */
-const AZM = mk({ ox: 0, oy: 0, s: 50.6, outline: rectPx(65, 90, 510, 970), items: [
-  { k: "bar", name: "Barra", x0: 125, y0: 370, x1: 365, y1: 695 }, { k: "stairs", x0: 235, y0: 105, x1: 350, y1: 175 }, { k: "stairs", x0: 235, y0: 885, x1: 350, y1: 960 }, { k: "block", name: "Asiento fijo", x0: 440, y0: 395, x1: 505, y1: 670 }
-].concat([[65, 95], [230, 95], [350, 95], [510, 95], [65, 380], [215, 380], [65, 680], [215, 680], [65, 960], [230, 960], [350, 960], [510, 960], [510, 240], [510, 385], [510, 530], [510, 680], [510, 825]].map(([a, b]) => ({ k: "col", x0: a - 13, y0: b - 13, x1: a + 13, y1: b + 13 }))) });
+/* Jara (restaurante): 29,6 × 20,2 m, redibujado del plano de distribución adjunto el 26/12/2026 (px del plano, 9,09 px/m).
+   Fijos: columnas, buffet frío y caliente, reservado, barras en U y tabiques de servicio; las bancadas se retiran (Rodrigo). */
+const Q = { ox: 0, oy: 0, s: 9.09 };
+const jc = (cx, cy) => [cx / 5 + 400, cy / 5 + 590];                       /* recorte 5× de Jara, origen (400,590) */
+const jb = (k, x0, y0, x1, y1, name) => { const [a, b] = jc(x0, y0), [c, d] = jc(x1, y1); return { k, x0: a, y0: b, x1: c, y1: d, name }; };
+const jCol = ([cx, cy]) => { const [a, b] = jc(cx, cy); return { k: "col", x0: a - 2.3, y0: b - 2.3, x1: a + 2.3, y1: b + 2.3 }; };
+const JRM = mk({ ...Q, outline: rectPx(410.4, 598, 679, 782), items: [
+  jb("buffet", 1130, 100, 1305, 290, "Buffet frío"), jb("buffet", 1150, 835, 1350, 890, "Buffet caliente"),
+  jb("block", 330, 410, 490, 600, "Reservado"), jb("bar", 570, 425, 700, 585, "Barra"), jb("bar", 785, 425, 910, 585, "Barra"),
+  jb("service", 50, 715, 270, 955, "Servicio"), jb("service", 1340, 290, 1400, 715, "Servicio y aseos")
+].concat([[688, 170], [888, 170], [1158, 170], [415, 302], [582, 302], [688, 302], [888, 302], [1158, 302], [255, 437], [415, 437], [582, 437], [688, 437], [888, 437], [1158, 437], [888, 507], [255, 572], [415, 572], [582, 572], [688, 572], [888, 572], [255, 697], [582, 697], [888, 697], [1158, 697], [255, 833], [415, 833], [582, 833], [888, 833], [582, 897], [888, 890], [1158, 900]].map(jCol)) });
+/* Azul Lounge (cóctel bar): 9 × 17,4 m, del plano adjunto (recorte 5×, origen (520,270)): barra isla, dos escaleras, asiento fijo este y columnas */
+const ac = (cx, cy) => [cx / 5 + 520, cy / 5 + 270];
+const ab = (k, x0, y0, x1, y1, name) => { const [a, b] = ac(x0, y0), [c, d] = ac(x1, y1); return { k, x0: a, y0: b, x1: c, y1: d, name }; };
+const aCol = ([cx, cy]) => { const [a, b] = ac(cx, cy); return { k: "col", x0: a - 2.3, y0: b - 2.3, x1: a + 2.3, y1: b + 2.3 }; };
+const AZM = mk({ ...Q, outline: rectPx(597, 334, 682, 491.5), items: [
+  ab("bar", 455, 575, 660, 845, "Barra"), ab("stairs", 545, 340, 650, 395), ab("stairs", 545, 1035, 650, 1095), ab("block", 735, 590, 800, 840, "Asiento fijo")
+].concat([[395, 322], [545, 322], [655, 322], [805, 322], [395, 578], [395, 850], [538, 578], [535, 850], [800, 445], [800, 578], [800, 715], [800, 850], [800, 980], [395, 1105], [545, 1105], [655, 1105], [805, 1105]].map(aCol)) });
 /* Piscina y su entorno (recorte 2×): vaso y piscinas pequeñas con 1 m libre al borde; tumbonas y camas se retiran */
 const PIM = mk({ ox: 0, oy: 0, s: 25.3, outline: rectPx(60, 105, 1000, 640), holes: [
   { k: "void", pts: [[62, 180], [998, 180], [998, 425], [580, 425], [580, 400], [337, 400], [337, 425], [62, 425]] },
@@ -106,23 +113,28 @@ const escBox = (...r) => { const [a, b, c, d] = px(...r); return { x0: a, y0: b,
 const ESC = { x: 3870, y: 1490, fixed: [{ k: "bar", ...escBox(860, 315, 965, 392) }, { k: "service", ...escBox(965, 315, 1190, 395) }] };
 ESC.fixed = fromZones(ESC.x, ESC.y, ESC_ZONES, ESC.fixed);
 /* ---- Espacios leídos del plano general P2 (imagen del PPTX, 12,65 px/m; los recortes ampliados llevan su escala) ---- */
-const R2 = { ox: 0, oy: 0, s: 25.3 };                         /* recorte "derecha" 2×: origen (1550,300) */
+const R2 = { ox: 0, oy: 0, s: 25.3 };                         /* recorte "derecha" 2×: origen (1550,300) (solo para el paseo norte) */
 const rect2 = (a, b, c, d) => rectPx(a, b, c, d);
-const LV = mk({ ...R2, outline: rect2(412, 150, 682, 280) });
-const LB = mk({ ...R2, outline: rect2(412, 738, 698, 858) });
-const L1 = mk({ ...R2, outline: rect2(30, 148, 335, 275), holes: [{ k: "piano", name: "Piano", pts: rect2(55, 168, 105, 218) }] });
-const L2 = mk({ ...R2, outline: rect2(118, 742, 335, 822) });
-/* Terraza de Azul (junto al cóctel bar, hacia la piscina): 4,7 × 23 m con cinco pantallas/jardineras al borde del agua */
-const AT = mk({ ...R2, outline: rect2(1290, 290, 1410, 870), holes: [[290, 335], [390, 440], [520, 570], [675, 730], [820, 870]].map(([a, b]) => ({ k: "planter", pts: rect2(1290, a, 1308, b) })) });
-/* Patio interior (claustro con piscina pequeña) con su galería alrededor */
-const PC = mk({ ...R2, outline: rect2(345, 292, 768, 712), holes: [
-  { k: "pool", name: "Piscina del patio", pts: rect2(517, 468, 593, 545) },
-  { k: "planter", pts: [[415, 370], [505, 365], [520, 440], [430, 455]] }, { k: "planter", pts: [[585, 372], [690, 368], [692, 450], [592, 452]] },
-  { k: "planter", pts: [[420, 545], [520, 540], [515, 640], [425, 642]] }, { k: "planter", pts: [[590, 538], [690, 535], [692, 642], [595, 645]] }] });
+/* Lounges, Living, Library, Terraza y Patio: medidos del plano adjunto (9,09 px/m) */
+const LV = mk({ ...Q, outline: rectPx(705, 280, 803, 332) });
+const LB = mk({ ...Q, outline: rectPx(705, 493, 810, 545) });
+const L1 = mk({ ...Q, outline: rectPx(567, 281, 682, 335), holes: [{ k: "piano", name: "Piano", pts: rectPx(578, 290, 592, 310) }] });
+const L2 = mk({ ...Q, outline: rectPx(597, 492, 682, 528) });
+/* Terraza de Azul (junto al cóctel bar, hacia la piscina): 4,3 × 23,3 m con cinco pantallas/jardineras al borde del terreno */
+const AT = mk({ ...Q, outline: rectPx(558, 334, 597, 547), holes: [[336, 352], [371, 401], [421, 455], [474, 507], [528, 546]].map(([a, b]) => ({ k: "planter", pts: rectPx(558, a, 562, b) })) });
+/* Patio interior (claustro): galería alrededor, fuente central y cuatro arriates en las esquinas */
+const PC = mk({ ...Q, outline: rectPx(694, 337, 838, 491), holes: [
+  { k: "pool", name: "Fuente", pts: rectPx(745, 399, 772, 427) },
+  { k: "planter", pts: rectPx(707, 363, 744, 393) }, { k: "planter", pts: rectPx(773, 363, 810, 393) },
+  { k: "planter", pts: rectPx(707, 428, 744, 463) }, { k: "planter", pts: rectPx(773, 428, 810, 463) }] });
+/* Galerías de Terra (arriba y abajo de las tres salas, 24,9 m de largo) */
+const GS = mk({ ...Q, outline: rectPx(346, 78, 572, 114) });
+const GI = mk({ ...Q, outline: rectPx(346, 250, 572, 282) });
 /* Paseo norte de la piscina (entre el Costa Club y la terraza de Terra) */
 const PN = mk({ ...R2, outline: [[130, 145], [1290, 145], [1290, 384], [510, 384], [510, 270], [250, 270], [250, 300], [130, 300]], holes: [{ k: "planter", pts: rect2(575, 238, 830, 296) }] });
-/* Jara Terrace: contorno curvo de la jardinera y cinco árboles (recorte 4×) */
-const JTM = mk({ smooth: true, ox: 0, oy: 0, s: 50.6, outline: [[500, 45], [750, 45], [750, 725], [600, 740], [572, 765], [560, 810], [520, 850], [420, 865], [320, 855], [250, 820], [195, 760], [172, 690], [172, 600], [185, 520], [215, 450], [260, 400], [330, 360], [395, 310], [430, 250], [455, 170], [462, 90]],
+/* Jara Terrace: contorno curvo del plano (recorte 4×) + plataformas de la izquierda (franja entre árboles, junto al césped), donde caben más mesas.
+   Las plataformas están medidas a ojo sobre el plano (≈ 6 × 7 m): confirmar con Rodrigo. */
+const JTM = mk({ smooth: true, ox: 0, oy: 0, s: 50.6, outline: [[500, 45], [750, 45], [750, 725], [600, 740], [572, 765], [560, 810], [520, 850], [420, 865], [320, 855], [250, 820], [195, 790], [-105, 790], [-105, 430], [215, 430], [260, 400], [330, 360], [395, 310], [430, 250], [455, 170], [462, 90]],
   holes: [[380, 240, 40], [400, 470, 55], [560, 465, 50], [295, 635, 50], [490, 710, 50]].map(([a, b, r]) => ({ k: "tree", c: [a, b], r })) });
 const OPEN = {
   tz: { ...TERRACE, base: { right: 0, left: 200, top: 605, bottom: 440 }, clear: { x0: 960, x1: 2350, y0: 620, y1: 1620 } },
@@ -133,15 +145,17 @@ const OPEN = {
   at: { ...AT, no: ["imperial", "teatro"], base: NO_BASE, clear: whole(AT.x, AT.y) },
   pc: { ...PC, base: NO_BASE, clear: whole(PC.x, PC.y) },
   pn: { ...PN, base: NO_BASE, clear: whole(PN.x, PN.y) },
+  gs: { ...GS, no: ["gala", "cabaret", "teatro", "escuela", "u", "imperial"], base: NO_BASE, clear: whole(GS.x, GS.y) },
+  gi: { ...GI, no: ["gala", "cabaret", "teatro", "escuela", "u", "imperial"], base: NO_BASE, clear: whole(GI.x, GI.y) },
   pi: { ...PIM, no: ["imperial", "escuela", "u"], base: NO_BASE, clear: whole(PIM.x, PIM.y) },
   az: { ...AZM, base: NO_BASE, clear: whole(AZM.x, AZM.y) },
   esc: { ...ESC, no: ["imperial", "teatro"], base: NO_BASE, clear: whole(ESC.x, ESC.y) }
 };
 /* ---- Espacios combinables (como los Terra): se unen por su posición real en el plano P2 (12,65 px/m) ---- */
-const P2POS = { l1: [1565, 374], az: [1604, 459], l2: [1609, 671], at: [1545, 445], lv: [1756, 375], pc: [1722, 446], lb: [1756, 669] };
+const P2POS = { l1: [567, 281], az: [597, 334], l2: [597, 492], at: [558, 334], lv: [705, 280], pc: [694, 337], lb: [705, 493] };   /* px del plano adjunto (9,09 px/m) */
 const AZ_ORDER = ["l1", "az", "l2", "at", "lv", "pc", "lb"];
 const AZ_SHORT = { l1: "Lounge Bar 1", az: "Azul Lounge", l2: "Lounge Bar 2", at: "Terraza de Azul", lv: "Living", pc: "Patio interior", lb: "Library" };
-const FLOOR_KIND = { s1: "carpet", s2: "carpet", s3: "carpet", esc: "check", pi: "stone", pn: "stone", jr: "zellige", jt: "stone", az: "zellige", l1: "zellige", l2: "zellige", at: "stone", lv: "terrazzo", lb: "terrazzo", pc: "stone", tz: "stone", terra: "carpet" };
+const FLOOR_KIND = { s1: "carpet", s2: "carpet", s3: "carpet", esc: "check", pi: "stone", pn: "stone", gs: "stone", gi: "stone", jr: "zellige", jt: "stone", az: "zellige", l1: "zellige", l2: "zellige", at: "stone", lv: "terrazzo", lb: "terrazzo", pc: "stone", tz: "stone", terra: "carpet" };
 const sh2 = (pts, dx, dy) => pts.map(([a, b]) => [a + dx, b + dy]);
 function combineOpen(pieces, label) {
   const outlines = pieces.map(p => sh2(p.outline, p.dx, p.dy));
@@ -168,7 +182,7 @@ function ensureRoom(room) {
   }
   if (!parts.every(p => AZ_ORDER.includes(p)) || new Set(parts).size !== parts.length || parts.length < 2) return false;
   const ids = AZ_ORDER.filter(p => parts.includes(p)), mx = Math.min(...ids.map(i => P2POS[i][0])), my = Math.min(...ids.map(i => P2POS[i][1]));
-  OPEN[room] = combineOpen(ids.map(i => ({ ...pieceOf(i), dx: Math.round((P2POS[i][0] - mx) / 12.65 * 100), dy: Math.round((P2POS[i][1] - my) / 12.65 * 100) })), "Combinación");
+  OPEN[room] = combineOpen(ids.map(i => ({ ...pieceOf(i), dx: Math.round((P2POS[i][0] - mx) / 9.09 * 100), dy: Math.round((P2POS[i][1] - my) / 9.09 * 100) })), "Combinación");
   ROOMS[room] = ids.map(i => AZ_SHORT[i]).join(" + "); return true;
 }
 const comboKey = ids => AZ_ORDER.filter(i => ids.includes(i)).join("+");

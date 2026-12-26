@@ -13,6 +13,7 @@ const std = (color, o = {}) => new THREE.MeshStandardMaterial({ color, roughness
 const K = 1 / 3.06;
 const rc = (x0, y0, x1, y1) => [[x0, y0], [x1, y0], [x1, y1], [x0, y1]];
 const P2 = (a, b, c, d) => rc(565 + (a - 1340) * .261, 371 + (b - 808) * .252, 565 + (c - 1340) * .261, 371 + (d - 808) * .252);   /* píxeles del plano P2 → puntos del Hotel Map */
+const NP = (a, b, c, d) => P2(a * 1.3916 + 773.2, b * 1.3916 - 5.8, c * 1.3916 + 773.2, d * 1.3916 - 5.8);   /* píxeles del plano de distribución adjunto → puntos del Hotel Map */
 const C = { salon: 0x7f9b7a, rest: 0xe0a526, ext: 0xb7c79e, agua: 0x6ec4d8, pink: 0x8c2f3a };
 // Plataformas de Escondido (planta 4 del edificio Mediterráneo, mitad oeste; barra y aseos al este, piscina al oeste). x en pt, aproximadas
 const ESC = [[390, 436, 414, 478], [362, 436, 390, 478], [340, 436, 362, 478], [320, 436, 340, 478], [305, 436, 320, 478]];
@@ -30,14 +31,16 @@ const SPACES = [
   { id: "garden", name: "Jardines", group: "Exteriores", color: C.ext, room: null, parts: [{ poly: MAP.garden, elev: 0, h: .08 }], area: "≈ 5.000 m² de exteriores", alt: "—", note: "Sin medidas de montaje todavía.", ghost: true },
   { id: "jara", name: "Jara", group: "Restaurantes y bares", color: C.rest, room: "jr", parts: [{ poly: rc(565, 371, 663, 434), elev: 0, h: 4.5 }], area: "≈ 510 m² útiles", alt: "interior" },
   { id: "jarat", name: "Jara Terrace", group: "Restaurantes y bares", color: C.rest, room: "jt", parts: [{ poly: MAP.jaraTerrace, elev: 0, h: .5 }], area: "≈ 125 m² útiles", alt: "al aire libre", note: "Borde curvo y árboles del plano; medidas estimadas." },
-  { id: "azul", name: "Azul Lounge", group: "Azul y lounges", color: C.rest, room: "az", parts: [{ poly: rc(634, 283, 663, 348), elev: 0, h: 4.2 }], area: "≈ 100 m² útiles", alt: "interior" },
-  { id: "l1", name: "Lounge Bar 1", group: "Azul y lounges", color: C.rest, room: "l1", parts: [{ poly: P2(1565, 374, 1717, 438), elev: 0, h: 4 }], area: "≈ 56 m² útiles", alt: "interior" },
-  { id: "l2", name: "Lounge Bar 2", group: "Azul y lounges", color: C.rest, room: "l2", parts: [{ poly: P2(1609, 671, 1717, 711), elev: 0, h: 4 }], area: "≈ 28 m² útiles", alt: "interior" },
-  { id: "at", name: "Terraza de Azul", group: "Azul y lounges", color: C.ext, room: "at", parts: [{ poly: P2(1545, 445, 1605, 735), elev: 0, h: .3 }], area: "≈ 100 m² útiles", alt: "al aire libre" },
-  { id: "lv", name: "Living", group: "Lobby y patios", color: C.rest, room: "lv", parts: [{ poly: P2(1756, 375, 1891, 439), elev: 0, h: 4 }], area: "≈ 56 m² útiles", alt: "interior" },
-  { id: "lb", name: "Library", group: "Lobby y patios", color: C.rest, room: "lb", parts: [{ poly: P2(1756, 669, 1899, 729), elev: 0, h: 4 }], area: "≈ 53 m² útiles", alt: "interior" },
-  { id: "pc", name: "Patio interior", group: "Lobby y patios", color: C.ext, room: "pc", parts: [{ poly: P2(1722, 446, 1934, 656), elev: 0, h: .3 }], area: "≈ 210 m² útiles", alt: "al aire libre" },
+  { id: "azul", name: "Azul Lounge", group: "Azul y lounges", color: C.rest, room: "az", parts: [{ poly: NP(597, 334, 682, 491.5), elev: 0, h: 4.2 }], area: "≈ 100 m² útiles", alt: "interior" },
+  { id: "l1", name: "Lounge Bar 1", group: "Azul y lounges", color: C.rest, room: "l1", parts: [{ poly: NP(567, 281, 682, 335), elev: 0, h: 4 }], area: "≈ 56 m² útiles", alt: "interior" },
+  { id: "l2", name: "Lounge Bar 2", group: "Azul y lounges", color: C.rest, room: "l2", parts: [{ poly: NP(597, 492, 682, 528), elev: 0, h: 4 }], area: "≈ 28 m² útiles", alt: "interior" },
+  { id: "at", name: "Terraza de Azul", group: "Azul y lounges", color: C.ext, room: "at", parts: [{ poly: NP(558, 334, 597, 547), elev: 0, h: .3 }], area: "≈ 100 m² útiles", alt: "al aire libre" },
+  { id: "lv", name: "Living", group: "Lobby y patios", color: C.rest, room: "lv", parts: [{ poly: NP(705, 280, 803, 332), elev: 0, h: 4 }], area: "≈ 56 m² útiles", alt: "interior" },
+  { id: "lb", name: "Library", group: "Lobby y patios", color: C.rest, room: "lb", parts: [{ poly: NP(705, 493, 810, 545), elev: 0, h: 4 }], area: "≈ 53 m² útiles", alt: "interior" },
+  { id: "pc", name: "Patio interior", group: "Lobby y patios", color: C.ext, room: "pc", parts: [{ poly: NP(694, 337, 838, 491), elev: 0, h: .3 }], area: "≈ 210 m² útiles", alt: "al aire libre" },
   { id: "pn", name: "Paseo norte piscina", group: "Exteriores", color: C.ext, room: "pn", parts: [{ poly: P2(965, 367, 1545, 492), elev: 0, h: .25 }], area: "≈ 350 m² útiles", alt: "al aire libre", extra: "Coffee break y cóctel" },
+  { id: "gs", name: "Galería norte de Terra", group: "Exteriores", color: C.ext, room: "gs", parts: [{ poly: NP(346, 78, 572, 114), elev: 0, h: .25 }], area: "≈ 100 m² útiles", alt: "cubierta", extra: "Coffee break y recepción" },
+  { id: "gi", name: "Galería sur de Terra", group: "Exteriores", color: C.ext, room: "gi", parts: [{ poly: NP(346, 250, 572, 282), elev: 0, h: .25 }], area: "≈ 90 m² útiles", alt: "cubierta", extra: "Coffee break y cóctel" },
   { id: "costa", name: "Pool Bar Costa Club", group: "Restaurantes y bares", color: C.rest, room: null, parts: [{ poly: rc(490, 251, 528, 300), elev: 0, h: 3.6 }], area: "≈ 200 m² (huella en el plano)", alt: "pendiente", note: "Faltan las medidas para poder montarlo." },
   { id: "esc", name: "Escondido Rooftop", group: "Restaurantes y bares", color: C.pink, room: "esc", parts: ESC.map((r, i) => ({ poly: rc(...r), elev: ESC_ELEV + i * .35, h: .35 })), area: "≈ 450 m² en 5 plataformas", alt: "planta 4 de Mediterráneo", extra: "Plano: 116 pax lounge · 128–164 pax ceremonia", note: "Montaje por plataformas pendiente (plantas 1 a 5 y capacidades ya recibidas)." }
 ];
@@ -106,13 +109,16 @@ function roofGeo(pts, y) {
   const g = new THREE.ShapeGeometry(new THREE.Shape(pts.map(([x, z]) => new THREE.Vector2(x * K, -z * K)))); g.rotateX(-Math.PI / 2); g.translate(0, y, 0); return g;
 }
 const wallMat = (base, kind = "win") => new THREE.MeshStandardMaterial({ map: facadeTex(base, kind), roughness: .9, side: THREE.DoubleSide });
-const massing = [];
+const massing = [], XR = { mats: [], roofs: [], on: true };
+const xrayMat = m => { XR.mats.push(m); m.transparent = true; m.opacity = .3; m.depthWrite = false; return m; };
+const edgeLines = (mesh, op = .45) => { const l = new THREE.LineSegments(new THREE.EdgesGeometry(mesh.geometry, 25), new THREE.LineBasicMaterial({ color: 0x4a4234, transparent: true, opacity: op })); scene.add(l); XR.roofs.push(l); l.userData.xrOnly = true; return l; };
 const roofMat = std(0xe6dfd0, { roughness: .95 }), parapetMat = std(0xf8f5ee, { roughness: .9, side: THREE.DoubleSide });
 function building(pts, h, base = "#f6f1e6", kind = "win") {
   const fl = Math.max(1, Math.round(h / FLOOR)), hh = fl * FLOOR > h + 1.2 ? h : h;
-  const w = new THREE.Mesh(wallGeo(pts, 0, hh), wallMat(base, kind)); w.castShadow = w.receiveShadow = true;
+  const w = new THREE.Mesh(wallGeo(pts, 0, hh), xrayMat(wallMat(base, kind))); w.receiveShadow = true;
   const r = new THREE.Mesh(roofGeo(pts, hh + .02), roofMat); r.receiveShadow = true;
   const pr = new THREE.Mesh(wallGeo(pts, hh, .7, 8, .7), parapetMat); pr.castShadow = true;
+  r.visible = pr.visible = false; XR.roofs.push(r, pr); edgeLines(w, .35); XR.solid = XR.solid || []; XR.solid.push(w, r, pr);
   scene.add(w, r, pr); massing.push(w); return w;
 }
 const inPoly = (x, y, p) => { let c = false; for (let i = 0, j = p.length - 1; i < p.length; j = i++) if ((p[i][1] > y) !== (p[j][1] > y) && x < (p[j][0] - p[i][0]) * (y - p[i][1]) / (p[j][1] - p[i][1]) + p[i][0]) c = !c; return c; };
@@ -177,13 +183,16 @@ for (const sp of SPACES) {
   const mat = solid ? new THREE.MeshStandardMaterial({ map: facadeTex(tint, sp.group === "Salones" || sp.group === "Restaurantes y bares" || sp.group === "Azul y lounges" ? "arch" : "win"), roughness: .85, side: THREE.DoubleSide })
     : std(isWater ? 0xe8dfcc : sp.color, { transparent: true, opacity: .96, roughness: .8 });
   if (sp.ghost) { mat.opacity = .001; mat.depthWrite = false; }
+  if (solid) xrayMat(mat), mat.opacity = .42;
   sp.mat = mat; sp.mats = [mat];
   for (const pt of sp.parts) {
     if (solid && pt.h > 1) {
-      const w = new THREE.Mesh(wallGeo(pt.poly, pt.elev, pt.h), mat); w.castShadow = w.receiveShadow = true; w.userData.id = sp.id; scene.add(w); pick.push(w);
+      const w = new THREE.Mesh(wallGeo(pt.poly, pt.elev, pt.h), mat); w.receiveShadow = true; w.userData.id = sp.id; scene.add(w); pick.push(w);
+      const fl = prism(pt.poly, pt.elev, .14, std(new THREE.Color(sp.color).lerp(new THREE.Color(0xf7f2e6), .25).getHex(), { roughness: .8 })); fl.userData.id = sp.id; fl.receiveShadow = true; pick.push(fl); sp.mats.push(fl.material);
+      const ed = edgeLines(w, .6); ed.material.color.setHex(0x7a5200);
       const rm = std(new THREE.Color(sp.color).lerp(new THREE.Color(0xf0eadb), .35).getHex(), { roughness: .9 }); sp.mats.push(rm);
-      const r = new THREE.Mesh(roofGeo(pt.poly, pt.elev + pt.h + .02), rm); r.userData.id = sp.id; r.receiveShadow = true; scene.add(r); pick.push(r);
-      const pr = new THREE.Mesh(wallGeo(pt.poly, pt.elev + pt.h, .45, 8, .45), parapetMat); pr.castShadow = true; scene.add(pr);
+      const r = new THREE.Mesh(roofGeo(pt.poly, pt.elev + pt.h + .02), rm); r.userData.id = sp.id; r.receiveShadow = true; r.visible = false; scene.add(r);
+      const pr = new THREE.Mesh(wallGeo(pt.poly, pt.elev + pt.h, .45, 8, .45), parapetMat); pr.castShadow = true; pr.visible = false; scene.add(pr); XR.roofs.push(r, pr); XR.solid.push(r, pr);
     } else {
       const m = prism(pt.poly, pt.elev, pt.h, mat); m.userData.id = sp.id; m.receiveShadow = true; pick.push(m);
       if (!sp.ghost) m.add(new THREE.LineSegments(new THREE.EdgesGeometry(m.geometry, 20), new THREE.LineBasicMaterial({ color: 0x3a3226, transparent: true, opacity: .35 })));
@@ -209,6 +218,15 @@ for (const sp of SPACES) {
     s.position.set((sp.bbox[0] + sp.bbox[2]) / 2 * K, sp.elev + sp.h + 4.5, (sp.bbox[1] + sp.bbox[3]) / 2 * K); scene.add(s); sp.label = s;
   }
 }
+/* ---------- vista interior (sin relleno) / vista sólida ---------- */
+function setXray(on) {
+  XR.on = on;
+  for (const m of XR.mats) { m.transparent = on; m.depthWrite = !on; m.opacity = on ? (m.userData.op || .32) : 1; m.needsUpdate = true; }
+  for (const o of XR.roofs) o.visible = o.userData.xrOnly ? on : !on;
+  const b = $("hXray"); if (b) { b.setAttribute("aria-pressed", on); b.textContent = on ? "Ver sólido" : "Ver por dentro"; }
+}
+for (const sp of SPACES) if (sp.mat && XR.mats.includes(sp.mat)) sp.mat.userData.op = .45;
+{ const b = $("hXray"); if (b) b.onclick = () => setXray(!XR.on); setXray(true); }
 /* ---------- interacción ---------- */
 const ray = new THREE.Raycaster(), mouse = new THREE.Vector2();
 let hover = null, selected = null, down = null, anim = null, hActive = true;

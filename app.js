@@ -53,7 +53,7 @@ function apply(mutate) {
   change();
 }
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
-const FLOOR = { s1: "carpet", s2: "carpet", s3: "carpet", esc: "check", pi: "stone", pn: "stone", jr: "zellige", jt: "stone", az: "zellige", l1: "zellige", l2: "zellige", at: "stone", lv: "terrazzo", lb: "terrazzo", pc: "stone" };
+const FLOOR = { s1: "carpet", s2: "carpet", s3: "carpet", esc: "check", pi: "stone", pn: "stone", gs: "stone", gi: "stone", jr: "zellige", jt: "stone", az: "zellige", l1: "zellige", l2: "zellige", at: "stone", lv: "terrazzo", lb: "terrazzo", pc: "stone" };
 const floorOf = r => "url(#f_" + (FLOOR[r] || (isStudio(r) ? "wood" : "carpet")) + ")";
 const esc = t => String(t).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 
@@ -155,6 +155,8 @@ const OPEN_NOTE = {
   l2: "Lounge Bar 2, pequeño, entre Azul y el acceso a escaleras. Medidas del plano (±1 m).",
   at: "Terraza de Azul, entre el cóctel bar y la piscina; las cinco pantallas del borde están leídas del plano. Exterior: plan de lluvia por confirmar.",
   pc: "Patio interior con su piscina pequeña y la galería que lo rodea (se supone abierta). Medidas del plano (±1 m).",
+  gs: "Galería cubierta al norte de las tres salas Terra (≈ 25 × 4 m). Coffee break o recepción previa a los eventos. Medidas del plano (±1 m).",
+  gi: "Galería al sur de las tres salas Terra, junto al paseo de la piscina (≈ 25 × 3,5 m). Coffee break o cóctel de apoyo. Medidas del plano (±1 m).",
   pn: "Paseo ancho al norte de la piscina, entre el Costa Club y la terraza de Terra, con un parterre. Ideal para coffee break o cóctel. Medidas del plano (±1 m): confirmar los límites con Rodrigo.",
   jt: "Borde curvo de la jardinera y cinco árboles tomados del plano de la terraza (±1 m). Validar en sala.",
   jr: "Columnas, tabiques de servicio y estaciones de buffet fijos, leídos del plano (±1 m, sin cotas). Las bancadas no se cuentan: se retiran. Validar en sala.",
@@ -337,7 +339,7 @@ function keepStage() {
 function regen() { if (S.blank) { items = S.manual = S.manual || []; return; } S.manual = null; selected = null; items = build(cfg(), S.pax, false); if (seated(items) < Math.min(S.pax, capacity(cfg()).max) && !stand(S.setup)) { const t = build(cfg(), S.pax, true); if (seated(t) > seated(items)) items = t; } keepStage(); }
 
 function planSVG(flags, sel) {
-  chairKind = parseSel(S.room).az.length > 1 ? "sage" : ["esc", "pi", "pn", "at", "jt", "pc"].includes(S.room) ? ({ esc: "yellow", jt: "rattan", at: "rattan" }[S.room] || "rattan") : "sage";
+  chairKind = parseSel(S.room).az.length > 1 ? "sage" : ["esc", "pi", "pn", "gs", "gi", "at", "jt", "pc"].includes(S.room) ? ({ esc: "yellow", jt: "rattan", at: "rattan" }[S.room] || "rattan") : "sage";
   const green = { n: STOCK[S.chair] };
   let num = 0;
   const numbered = items.map(it => ["r180", "r200", "cocktail"].includes(it.type) ? 1 : 0);
@@ -538,7 +540,7 @@ for (const k of ["3", "2", "1"]) {
   };
   $("terrace").appendChild(b);
 }
-const VENUES = [["Restaurantes", ["jr", "jt", "esc"]], ["Azul, lounges y lobby (combinables)", ["az", "l1", "l2", "at", "lv", "lb", "pc"]], ["Piscina", ["pi", "pn"]]];
+const VENUES = [["Restaurantes", ["jr", "jt", "esc"]], ["Azul, lounges y lobby (combinables)", ["az", "l1", "l2", "at", "lv", "lb", "pc"]], ["Piscina y paseos", ["pi", "pn", "gs", "gi"]]];
 for (const [title, keys] of VENUES) {
   const h = document.createElement("h3"); h.className = "grp"; h.textContent = title; $("venues").appendChild(h);
   const box = document.createElement("div"); box.className = "rooms studios"; $("venues").appendChild(box);
@@ -700,7 +702,7 @@ $("add").onchange = e => {
 
 /* ---------- tabla de aforos ---------- */
 function drawCaps() {
-  const keys = ["1", "2", "3", "12", "23", "123", "s1", "s2", "s3", "tz", "jr", "jt", "esc", "az", "l1", "l2", "at", "lv", "lb", "pc", "pi", "pn"];
+  const keys = ["1", "2", "3", "12", "23", "123", "s1", "s2", "s3", "tz", "jr", "jt", "esc", "az", "l1", "l2", "at", "lv", "lb", "pc", "pi", "pn", "gs", "gi"];
   let h = `<thead><tr><th>Montaje</th>${keys.map(k => `<th>${ROOMS[k]}</th>`).join("")}</tr></thead><tbody>`;
   for (const [s, name] of Object.entries(SETUPS)) {
     h += `<tr><th scope="row">${name}</th>` + keys.map(k => {
