@@ -6,7 +6,7 @@ const ROOMS = {
   "12": "Terra 1 + 2", "23": "Terra 2 + 3", "123": "Terra 1 + 2 + 3",
   s1: "Studio 1", s2: "Studio 2", s3: "Studio 3", tz: "Terraza",
   jr: "Jara (restaurante)", jt: "Jara Terrace", az: "Azul Lounge", esc: "Escondido Rooftop", pi: "Piscina",
-  lv: "Living", lb: "Library", l1: "Lounge Bar 1", l2: "Lounge Bar 2", at: "Terraza de Azul", pc: "Patio interior", ps: "Patio", pn: "Paseo norte de la piscina"
+  lv: "Living", lb: "Library", l1: "Lounge Bar 1", l2: "Lounge Bar 2", at: "Terraza de Azul", pc: "Patio interior", pn: "Paseo norte de la piscina"
 };
 /* Terraza contigua a Terra 3 (su pared derecha). cm, estimados a escala sobre el plano del hotel (±1 m). */
 const TERRACE = { x: 2350, y: 2070, fixed: [
@@ -119,12 +119,6 @@ const PC = mk({ ...R2, outline: rect2(345, 292, 768, 712), holes: [
   { k: "pool", name: "Piscina del patio", pts: rect2(517, 468, 593, 545) },
   { k: "planter", pts: [[415, 370], [505, 365], [520, 440], [430, 455]] }, { k: "planter", pts: [[585, 372], [690, 368], [692, 450], [592, 452]] },
   { k: "planter", pts: [[420, 545], [520, 540], [515, 640], [425, 642]] }, { k: "planter", pts: [[590, 538], [690, 535], [692, 642], [595, 645]] }] });
-/* Patio sur (el de los parterres orgánicos): 11,3 × 25,6 m */
-const PS = mk({ ox: 0, oy: 0, s: 50.6, outline: rect2(55, 40, 625, 1335), holes: [
-  { k: "planter", curve: true, pts: [[462, 212], [538, 300], [530, 340], [490, 362], [398, 362]] },
-  { k: "planter", curve: true, pts: [[235, 568], [320, 540], [345, 580], [335, 665], [310, 685], [250, 640], [228, 600]] },
-  { k: "planter", curve: true, pts: [[440, 625], [490, 615], [545, 645], [562, 700], [540, 790], [490, 848], [430, 858], [390, 820], [378, 770]] },
-  { k: "planter", curve: true, pts: [[305, 1050], [350, 1030], [420, 1055], [452, 1100], [440, 1155], [380, 1160], [300, 1125], [292, 1100]] }] });
 /* Paseo norte de la piscina (entre el Costa Club y la terraza de Terra) */
 const PN = mk({ ...R2, outline: [[130, 145], [1290, 145], [1290, 384], [510, 384], [510, 270], [250, 270], [250, 300], [130, 300]], holes: [{ k: "planter", pts: rect2(575, 238, 830, 296) }] });
 /* Jara Terrace: contorno curvo de la jardinera y cinco árboles (recorte 4×) */
@@ -137,13 +131,48 @@ const OPEN = {
   lv: { ...LV, base: NO_BASE, clear: whole(LV.x, LV.y) }, lb: { ...LB, base: NO_BASE, clear: whole(LB.x, LB.y) },
   l1: { ...L1, base: NO_BASE, clear: whole(L1.x, L1.y) }, l2: { ...L2, base: NO_BASE, clear: whole(L2.x, L2.y) },
   at: { ...AT, no: ["imperial", "teatro"], base: NO_BASE, clear: whole(AT.x, AT.y) },
-  pc: { ...PC, base: NO_BASE, clear: whole(PC.x, PC.y) }, ps: { ...PS, base: NO_BASE, clear: whole(PS.x, PS.y) },
+  pc: { ...PC, base: NO_BASE, clear: whole(PC.x, PC.y) },
   pn: { ...PN, base: NO_BASE, clear: whole(PN.x, PN.y) },
   pi: { ...PIM, no: ["imperial", "escuela", "u"], base: NO_BASE, clear: whole(PIM.x, PIM.y) },
   az: { ...AZM, base: NO_BASE, clear: whole(AZM.x, AZM.y) },
   esc: { ...ESC, no: ["imperial", "teatro"], base: NO_BASE, clear: whole(ESC.x, ESC.y) }
 };
-const isOpen = room => room in OPEN;
+/* ---- Espacios combinables (como los Terra): se unen por su posición real en el plano P2 (12,65 px/m) ---- */
+const P2POS = { l1: [1565, 374], az: [1604, 459], l2: [1609, 671], at: [1545, 445], lv: [1756, 375], pc: [1722, 446], lb: [1756, 669] };
+const AZ_ORDER = ["l1", "az", "l2", "at", "lv", "pc", "lb"];
+const AZ_SHORT = { l1: "Lounge Bar 1", az: "Azul Lounge", l2: "Lounge Bar 2", at: "Terraza de Azul", lv: "Living", pc: "Patio interior", lb: "Library" };
+const FLOOR_KIND = { s1: "carpet", s2: "carpet", s3: "carpet", esc: "check", pi: "stone", pn: "stone", jr: "zellige", jt: "stone", az: "zellige", l1: "zellige", l2: "zellige", at: "stone", lv: "terrazzo", lb: "terrazzo", pc: "stone", tz: "stone", terra: "carpet" };
+const sh2 = (pts, dx, dy) => pts.map(([a, b]) => [a + dx, b + dy]);
+function combineOpen(pieces, label) {
+  const outlines = pieces.map(p => sh2(p.outline, p.dx, p.dy));
+  const holes = pieces.flatMap(p => p.holes.map(h => ({ ...h, pts: sh2(h.pts, p.dx, p.dy) })));
+  const items = pieces.flatMap(p => p.items.map(i => ({ ...i, x0: i.x0 + p.dx, x1: i.x1 + p.dx, y0: i.y0 + p.dy, y1: i.y1 + p.dy })));
+  const all = outlines.flat(), x = Math.max(...all.map(p => p[0])), y = Math.max(...all.map(p => p[1]));
+  const fixed = fromMask(x, y, (px, py) => outlines.some(o => inPoly(px, py, o)) && !holes.some(h => inPoly(px, py, h.pts)), items);
+  const no = ["imperial", "teatro", "escuela", "u"].filter(k => pieces.every(p => (p.no || []).includes(k)));
+  return { x, y, fixed, no, base: NO_BASE, clear: whole(x, y), draw: { outline: outlines[0], outlines, floors: pieces.map(p => p.floor), holes, items, label, smooth: false } };
+}
+const pieceOf = id => { const T = OPEN[id]; return { outline: T.draw.outline, holes: T.draw.holes, items: T.draw.items, no: T.no, floor: FLOOR_KIND[id] }; };
+/* "az+at+l1" (espacios del lobby/Azul) o "123+tz" (Terra + Terraza). Devuelve true si el id es válido y queda registrado. */
+function ensureRoom(room) {
+  if (room in OPEN || room in STUDIOS || isTerra(room) || ROOMS[room] !== undefined && !String(room).includes("+")) return true;
+  if (typeof room !== "string" || !room.includes("+")) return false;
+  const parts = room.split("+");
+  if (parts.includes("tz")) {
+    const t = parts.filter(p => p !== "tz").join(""); if (!isTerra(t) || !t.includes("3") || parts.length !== 2) return false;
+    const xs = t.split("").map(c => SEG[c]), x0 = Math.min(...xs.map(a => a[0])), x1 = Math.max(...xs.map(a => a[1])), w = x1 - x0, TX = TERRACE.x, DY = 458;
+    const walls = [[605, 830], [1080, 1310], [1550, 1820]].map(([a, b]) => ({ k: "block", name: "", x0: TX - 10, x1: TX + 10, y0: a, y1: b }));
+    const tz = { outline: rectPx(0, 0, TX, TERRACE.y), holes: [], items: TERRACE.fixed.map(o => ({ ...o })), floor: "stone", dx: 0, dy: 0 };
+    const terra = { outline: rectPx(0, 0, w, 1520), holes: [], items: walls.map(o => ({ ...o, x0: o.x0 - TX, x1: o.x1 - TX, y0: o.y0 - DY, y1: o.y1 - DY })), floor: "carpet", dx: TX, dy: DY };
+    OPEN[room] = combineOpen([tz, terra], "Terra + Terraza"); ROOMS[room] = ROOMS[t] + " + Terraza"; return true;
+  }
+  if (!parts.every(p => AZ_ORDER.includes(p)) || new Set(parts).size !== parts.length || parts.length < 2) return false;
+  const ids = AZ_ORDER.filter(p => parts.includes(p)), mx = Math.min(...ids.map(i => P2POS[i][0])), my = Math.min(...ids.map(i => P2POS[i][1]));
+  OPEN[room] = combineOpen(ids.map(i => ({ ...pieceOf(i), dx: Math.round((P2POS[i][0] - mx) / 12.65 * 100), dy: Math.round((P2POS[i][1] - my) / 12.65 * 100) })), "Combinación");
+  ROOMS[room] = ids.map(i => AZ_SHORT[i]).join(" + "); return true;
+}
+const comboKey = ids => AZ_ORDER.filter(i => ids.includes(i)).join("+");
+const isOpen = room => room in OPEN || ensureRoom(room) && room in OPEN;
 const notOn = (room, s) => isOpen(room) && (NOT_ON_TERRACE.includes(s) || (OPEN[room].no || []).includes(s));
 const overFixed = (it, room = "tz") => OPEN[room].fixed.some(o => it.x > o.x0 && it.x < o.x1 && it.y > o.y0 && it.y < o.y1);
 /* fondo que ya ocupa lo fijo en cada orientación, y zona despejada para mesas imperiales */
@@ -602,4 +631,4 @@ function count(items, chair = "green") {
   c[other] = c.chairs - c[chair];
   return c;
 }
-if (typeof module !== "undefined") module.exports = { build, capacity, count, seated, ROOMS, SETUPS, PER, STUDIOS, bounds, TERRACE, OPEN, isOpen, notOn, netArea, overFixed, slant, extrasOnly, ROUND_ROOM };
+if (typeof module !== "undefined") module.exports = { ensureRoom, comboKey, AZ_ORDER, build, capacity, count, seated, ROOMS, SETUPS, PER, STUDIOS, bounds, TERRACE, OPEN, isOpen, notOn, netArea, overFixed, slant, extrasOnly, ROUND_ROOM };

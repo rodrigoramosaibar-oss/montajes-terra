@@ -5,7 +5,7 @@ const S = { room: "123", setup: "gala", front: "right", pax: 250, headPax: 6, ca
   extras: { bar: true, gueridon: true, head: false, dance: false, dj: false, buffet: false, tech: false },
   stageW: 4, stageD: 2, danceW: 5, danceD: 5, blank: true, stage: [], rooms: {},
   name: "", date: "", manual: [] };
-try { const s = JSON.parse(localStorage.getItem(KEY)); if (s && ROOMS[s.room] && SETUPS[s.setup]) Object.assign(S, s); } catch (e) {}
+try { const s = JSON.parse(localStorage.getItem(KEY)); if (s) ensureRoom(s.room); if (s && ROOMS[s.room] && SETUPS[s.setup]) Object.assign(S, s); } catch (e) {}
 let items = [], selected = null;
 
 const EXTRAS = { stage: "Escenario", tv: "TV", bar: "Barra", drink: "Estación de bebida", gueridon: "Gueridones", head: "Mesa presidencial", dance: "Pista de baile", dj: "DJ", buffet: "Buffet", tech: "Mesa técnica" };
@@ -38,7 +38,7 @@ function load() {
   if (Array.isArray(S.manual)) items = S.manual; else regen();
 }
 function goRoom(room) {
-  if (room === S.room) return;
+  if (room === S.room || !ensureRoom(room)) return;
   S.rooms[S.room] = snapshot();
   const next = S.rooms[room] || emptyState(room);
   S.room = room;
@@ -53,7 +53,7 @@ function apply(mutate) {
   change();
 }
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
-const FLOOR = { s1: "carpet", s2: "carpet", s3: "carpet", esc: "check", pi: "stone", pn: "stone", jr: "zellige", jt: "stone", az: "zellige", l1: "zellige", l2: "zellige", at: "stone", lv: "terrazzo", lb: "terrazzo", pc: "stone", ps: "stone" };
+const FLOOR = { s1: "carpet", s2: "carpet", s3: "carpet", esc: "check", pi: "stone", pn: "stone", jr: "zellige", jt: "stone", az: "zellige", l1: "zellige", l2: "zellige", at: "stone", lv: "terrazzo", lb: "terrazzo", pc: "stone" };
 const floorOf = r => "url(#f_" + (FLOOR[r] || (isStudio(r) ? "wood" : "carpet")) + ")";
 const esc = t => String(t).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 
@@ -155,7 +155,6 @@ const OPEN_NOTE = {
   l2: "Lounge Bar 2, pequeño, entre Azul y el acceso a escaleras. Medidas del plano (±1 m).",
   at: "Terraza de Azul, entre el cóctel bar y la piscina; las cinco pantallas del borde están leídas del plano. Exterior: plan de lluvia por confirmar.",
   pc: "Patio interior con su piscina pequeña y la galería que lo rodea (se supone abierta). Medidas del plano (±1 m).",
-  ps: "Patio de los parterres orgánicos, junto a Jara y la sala de servicio. Los cuatro parterres tienen la forma del plano. Exterior: plan de lluvia por confirmar.",
   pn: "Paseo ancho al norte de la piscina, entre el Costa Club y la terraza de Terra, con un parterre. Ideal para coffee break o cóctel. Medidas del plano (±1 m): confirmar los límites con Rodrigo.",
   jt: "Borde curvo de la jardinera y cinco árboles tomados del plano de la terraza (±1 m). Validar en sala.",
   jr: "Columnas, tabiques de servicio y estaciones de buffet fijos, leídos del plano (±1 m, sin cotas). Las bancadas no se cuentan: se retiran. Validar en sala.",
@@ -177,7 +176,8 @@ const HOLE_STYLE = { planter: ["#d4e0c8", "#8a9a7c"], tree: ["#b9cfa4", "#6f8a4a
 const centroid = pts => [pts.reduce((s, p) => s + p[0], 0) / pts.length, pts.reduce((s, p) => s + p[1], 0) / pts.length];
 function shapedLayer(room) {
   const T = OPEN[room], D = T.draw, x = T.x, y = T.y, smooth = D.smooth;
-  let g = `<path d="${smooth ? smoothPath(D.outline) : polyPath(D.outline)}" fill="${floorOf(room)}"/>`;
+  const OL = D.outlines || [D.outline];
+  let g = OL.map((o, i) => `<path d="${smooth ? smoothPath(o) : polyPath(o)}" fill="${D.floors ? "url(#f_" + (D.floors[i] || "carpet") + ")" : floorOf(room)}"/>`).join("");
   for (const h of D.holes) {
     const [fill, stroke] = HOLE_STYLE[h.k] || HOLE_STYLE.void, c = centroid(h.pts);
     g += `<path d="${h.k === "tree" || h.curve ? smoothPath(h.pts) : polyPath(h.pts)}" fill="${fill}" stroke="${stroke}" stroke-width="${stroke === "none" ? 0 : 10}" stroke-linejoin="round"/>`;
@@ -187,13 +187,13 @@ function shapedLayer(room) {
   for (const o of D.items) {
     const w = o.x1 - o.x0, hh = o.y1 - o.y0;
     if (o.k === "col") { g += `<rect x="${o.x0}" y="${o.y0}" width="${w}" height="${hh}" rx="6" fill="#9aa6a1"/>`; continue; }
-    const fill = { buffet: "#ecd7b0", service: "#e0dccd", bar: "#d8c59c", stairs: "#e4e1d6", block: "#e0dccd" }[o.k] || "#e0dccd";
+    const fill = { buffet: "#ecd7b0", service: "#e0dccd", bar: "#d8c59c", stairs: "#e4e1d6", block: "#e0dccd", planter: "#d4e0c8", square: "#d4e0c8", bench: "#d9d2c0" }[o.k] || "#e0dccd";
     g += `<rect x="${o.x0}" y="${o.y0}" width="${w}" height="${hh}" rx="10" fill="${fill}" stroke="#a89f86" stroke-width="6"/>`;
     if (o.k === "stairs") { const n = 5, st = hh / n; for (let i = 1; i < n; i++) g += `<path d="M${o.x0} ${o.y0 + i * st}H${o.x1}" stroke="#bdb8a6" stroke-width="5"/>`; }
-    const lbl = o.name || { buffet: "Buffet", service: "Servicio", bar: "Barra", block: "Zona fija" }[o.k];
+    const lbl = o.name || { buffet: "Buffet", service: "Servicio", bar: "Barra", block: "Zona fija", planter: "Jardinera", square: "Fijo", bench: "Bancada" }[o.k];
     if (lbl && Math.min(w, hh) > 110) g += txt((o.x0 + o.x1) / 2, (o.y0 + o.y1) / 2, lbl, 30, "#4a3f22", 'font-weight="700"');
   }
-  g += `<path d="${smooth ? smoothPath(D.outline) : polyPath(D.outline)}" fill="none" stroke="#14302a" stroke-width="12" stroke-linejoin="round"/>`;
+  g += OL.map(o => `<path d="${smooth ? smoothPath(o) : polyPath(o)}" fill="none" stroke="#14302a" stroke-width="12" stroke-linejoin="round"/>`).join("");
   return g + txt(x / 2, -60, `${ROOMS[room]}   ≈ ${metres(x)} × ${metres(y)} m   ·   ${Math.round(netArea(room))} m² útiles`, Math.max(34, x / 48), "#14302a", 'font-weight="800"');
 }
 function openLayer(room) {
@@ -337,7 +337,7 @@ function keepStage() {
 function regen() { if (S.blank) { items = S.manual = S.manual || []; return; } S.manual = null; selected = null; items = build(cfg(), S.pax, false); if (seated(items) < Math.min(S.pax, capacity(cfg()).max) && !stand(S.setup)) { const t = build(cfg(), S.pax, true); if (seated(t) > seated(items)) items = t; } keepStage(); }
 
 function planSVG(flags, sel) {
-  chairKind = ["esc", "pi", "pn", "at", "jt", "pc", "ps"].includes(S.room) ? ({ esc: "yellow", jt: "rattan", at: "rattan" }[S.room] || "rattan") : "sage";
+  chairKind = parseSel(S.room).az.length > 1 ? "sage" : ["esc", "pi", "pn", "at", "jt", "pc"].includes(S.room) ? ({ esc: "yellow", jt: "rattan", at: "rattan" }[S.room] || "rattan") : "sage";
   const green = { n: STOCK[S.chair] };
   let num = 0;
   const numbered = items.map(it => ["r180", "r200", "cocktail"].includes(it.type) ? 1 : 0);
@@ -363,7 +363,7 @@ function refresh0() {
   const cap = capacity(cfg()), c = count(items, S.chair), chk = checks();
   const headPax = items.filter(i => i.head).reduce((s, i) => s + i.seats.length, 0);
   const placed = stand(S.setup) ? S.pax : seated(items);
-  document.querySelectorAll("#rooms button, #studios button, #terrace button, #venues button").forEach(b => b.setAttribute("aria-pressed", !isTerra(b.dataset.k) || !isTerra(S.room) ? S.room === b.dataset.k : S.room.includes(b.dataset.k)));
+  document.querySelectorAll("#rooms button, #studios button, #terrace button, #venues button").forEach(b => b.setAttribute("aria-pressed", inSel(b.dataset.k)));
   document.querySelectorAll("#setups button").forEach(b => { b.setAttribute("aria-pressed", !S.blank && b.dataset.k === S.setup); b.disabled = notOn(S.room, b.dataset.k); });
   document.querySelectorAll("#extras button").forEach(b => { b.setAttribute("aria-pressed", !!S.extras[b.dataset.k]); b.hidden = b.dataset.k === "head" && S.setup === "imperial" && !S.blank; });
   const bb = bounds(S.room);
@@ -412,7 +412,7 @@ function refresh0() {
   if (!S.manual && ["teatro", "escuela"].includes(S.setup) && placed > S.pax) notes.push(`Se montan ${placed} para que los dos lados del pasillo queden iguales.`);
   chk.msgs.forEach(t => notes.push(t));
   if (chk.flags.includes(2)) level = 2; else if (chk.flags.includes(1)) level = Math.max(level, 1);
-  if (isOpen(S.room)) notes.push(isTerrace(S.room) ? "Exterior: medidas estimadas (±1 m). Necesita plan de lluvia y confirmar aforo y horario de música." : OPEN_NOTE[S.room]);
+  if (isOpen(S.room)) notes.push(isTerrace(S.room) ? "Exterior: medidas estimadas (±1 m). Necesita plan de lluvia y confirmar aforo y horario de música." : S.room.includes("+tz") ? "Terra + Terraza: se calcula como espacio abierto continuo (las puertas de la fachada comunican las salas con la terraza; el resto es pared). No aplica los límites de la casa de 80/160/250 pax por sala, el escenario de Terra 1 no se dibuja y falta plan de lluvia y horario de música: validar en sala." : S.room.includes("+") ? "Combinación de espacios unidos por su posición real en el plano (±1 m). Lo que queda entre piezas se marca como no montable. Hay que confirmar en sala qué paredes y puertas se abren, qué mobiliario se retira y el aforo de licencia." : OPEN_NOTE[S.room]);
   if (isStudio(S.room)) notes.push("Medidas del Studio estimadas sobre plano (±30 cm): confirmar antes de vender al límite.");
   for (const [k, label, w, d] of [["stage", "El escenario", S.stageW, S.stageD], ["dance", "La pista", S.danceW, S.danceD]]) {
     const f = frame(S.room, S.front);
@@ -504,34 +504,54 @@ function place(it) {
 }
 
 /* ---------- controles ---------- */
+/* selección combinable: Terra (1, 2, 3) + Terraza, y el grupo Azul / lounges / lobby */
+const parseSel = room => {
+  const parts = room.split("+");
+  if (parts.includes("tz") && parts.length === 2) return { t: parts[0], tz: true, az: [] };
+  if (isTerra(room)) return { t: room, tz: false, az: [] };
+  if (room === "tz") return { t: "", tz: true, az: [] };
+  if (parts.every(p => AZ_ORDER.includes(p))) return { t: "", tz: false, az: parts };
+  return { t: "", tz: false, az: [], other: room };
+};
+const inSel = k => { const p = parseSel(S.room); return p.other ? p.other === k : k === "tz" ? p.tz : AZ_ORDER.includes(k) ? p.az.includes(k) : p.t.includes(k); };
+const joinTerra = (t, tz) => { t = [...new Set(t.split(""))].sort().join(""); if (t === "13") t = "123"; return t ? (tz && t.includes("3") ? t + "+tz" : t) : tz ? "tz" : ""; };
+const go = r => { if (r) { goRoom(r); drawOpts(); refresh(); } };
 for (const k of ["3", "2", "1"]) {
   const b = document.createElement("button"); b.dataset.k = k;
   b.innerHTML = `Terra ${k}<small>${{ 1: 121, 2: 128, 3: 123 }[k]} m²</small>`;
   b.onclick = () => {
-    if (!isTerra(S.room)) { goRoom(k); drawOpts(); refresh(); return; }
-    let set = new Set(S.room.split(""));
-    if (set.has(k)) set.delete(k); else set.add(k);
-    let r = [...set].sort().join("");
-    if (r === "13") r = "123";
-    if (!r) return;
-    goRoom(r); drawOpts(); refresh();
+    const p = parseSel(S.room);
+    if (!p.t) return go(k + (p.tz && k === "3" ? "+tz" : ""));
+    const set = new Set(p.t.split("")); if (set.has(k)) set.delete(k); else set.add(k);
+    go(joinTerra([...set].join(""), p.tz));
   };
   $("rooms").appendChild(b);
 }
 {
   const b = document.createElement("button"); b.dataset.k = "tz";
   b.innerHTML = `Terraza<small>≈ ${Math.round(netArea("tz"))} m² útiles</small>`;
-  b.onclick = () => { goRoom("tz"); drawOpts(); refresh(); };
+  b.title = "Se une a Terra 3: elige Terra 3 (o 2+3, 1+2+3) y pulsa Terraza para combinarlas";
+  b.onclick = () => {
+    const p = parseSel(S.room);
+    if (p.t.includes("3")) return go(joinTerra(p.t, !p.tz));
+    go("tz");
+  };
   $("terrace").appendChild(b);
 }
-const VENUES = [["Restaurantes", ["jr", "jt", "esc"]], ["Azul", ["az", "l1", "l2", "at"]], ["Lobby y patios", ["lv", "lb", "pc", "ps"]], ["Piscina", ["pi", "pn"]]];
+const VENUES = [["Restaurantes", ["jr", "jt", "esc"]], ["Azul, lounges y lobby (combinables)", ["az", "l1", "l2", "at", "lv", "lb", "pc"]], ["Piscina", ["pi", "pn"]]];
 for (const [title, keys] of VENUES) {
   const h = document.createElement("h3"); h.className = "grp"; h.textContent = title; $("venues").appendChild(h);
   const box = document.createElement("div"); box.className = "rooms studios"; $("venues").appendChild(box);
   for (const k of keys) {
     const b = document.createElement("button"); b.dataset.k = k;
-    b.innerHTML = `${ROOMS[k].replace(" (restaurante)", "")}<small>≈ ${Math.round(netArea(k))} m² útiles</small>`;
-    b.onclick = () => { goRoom(k); drawOpts(); refresh(); };
+    b.innerHTML = `${(AZ_SHORT[k] || ROOMS[k]).replace(" (restaurante)", "")}<small>≈ ${Math.round(netArea(k))} m² útiles</small>`;
+    b.onclick = () => {
+      if (!AZ_ORDER.includes(k)) return go(k);
+      const p = parseSel(S.room);
+      if (!p.az.length) return go(k);
+      const set = new Set(p.az); if (set.has(k)) set.delete(k); else set.add(k);
+      go(set.size ? (set.size === 1 ? [...set][0] : comboKey([...set])) : k);
+    };
     box.appendChild(b);
   }
 }
@@ -680,7 +700,7 @@ $("add").onchange = e => {
 
 /* ---------- tabla de aforos ---------- */
 function drawCaps() {
-  const keys = ["1", "2", "3", "12", "23", "123", "s1", "s2", "s3", "tz", "jr", "jt", "esc", "az", "l1", "l2", "at", "lv", "lb", "pc", "ps", "pi", "pn"];
+  const keys = ["1", "2", "3", "12", "23", "123", "s1", "s2", "s3", "tz", "jr", "jt", "esc", "az", "l1", "l2", "at", "lv", "lb", "pc", "pi", "pn"];
   let h = `<thead><tr><th>Montaje</th>${keys.map(k => `<th>${ROOMS[k]}</th>`).join("")}</tr></thead><tbody>`;
   for (const [s, name] of Object.entries(SETUPS)) {
     h += `<tr><th scope="row">${name}</th>` + keys.map(k => {

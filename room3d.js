@@ -17,7 +17,7 @@ const G = (key, make) => { if (!geoCache.has(key)) { const g = make(); g.userDat
 const boxG = (w, h, d) => G(`b${w}/${h}/${d}`, () => new THREE.BoxGeometry(w, h, d));
 const cylG = (r, h, seg = 40) => G(`c${r}/${h}`, () => new THREE.CylinderGeometry(r, r, h, seg));
 
-const FLOOR3 = { s1: "carpet", s2: "carpet", s3: "carpet", esc: "check", pi: "stone", pn: "stone", jr: "zellige", jt: "stone", az: "zellige", l1: "zellige", l2: "zellige", at: "stone", lv: "terrazzo", lb: "terrazzo", pc: "stone", ps: "stone" };
+const FLOOR3 = { s1: "carpet", s2: "carpet", s3: "carpet", esc: "check", pi: "stone", pn: "stone", jr: "zellige", jt: "stone", az: "zellige", l1: "zellige", l2: "zellige", at: "stone", lv: "terrazzo", lb: "terrazzo", pc: "stone" };
 function gridTexture(kind = "carpet") {
   const c = document.createElement("canvas"); c.width = c.height = 256;
   const x = c.getContext("2d"), R = (f, a, b, w, h) => { x.fillStyle = f; x.fillRect(a, b, w, h); }, L = (col, w) => { x.strokeStyle = col; x.lineWidth = w; x.strokeRect(0, 0, 256, 256); };
@@ -92,7 +92,7 @@ export function createRoom(canvas, holder) {
     if (A.isOpen(room) && !A.isTerrace(room) && A.OPEN[room].draw) {
       const T = A.OPEN[room], D = T.draw;
       const gr = new THREE.Mesh(new THREE.PlaneGeometry(80, 80), std(0xdfe8dc)); gr.rotation.x = -Math.PI / 2; gr.position.set(T.x * M / 2, -.03, T.y * M / 2); gr.receiveShadow = true; shell.add(gr);
-      prism(shell, D.outline, .04, std(0xece9e1, { roughness: .9 }), -.01, false);
+      (D.outlines || [D.outline]).forEach((o, i) => { const k = D.floors ? D.floors[i] : floorKind, t = floorTexFor(k).clone(); t.needsUpdate = true; const rp = 1 / (k === "check" ? 1.2 : 1); t.repeat.set(rp, rp); prism(shell, o, .04, new THREE.MeshStandardMaterial({ map: t, roughness: .9 }), -.01, false); });
       for (const h of D.holes) {
         const xs = h.pts.map(p => p[0]), ys = h.pts.map(p => p[1]), cx = (Math.min(...xs) + Math.max(...xs)) / 2 * M, cz = (Math.min(...ys) + Math.max(...ys)) / 2 * M;
         if (h.k === "tree") {
@@ -108,6 +108,10 @@ export function createRoom(canvas, holder) {
         if (o.k === "col") box(shell, o.x0, o.x1, o.y0, o.y1, 3.2, MAT.grey);
         else if (o.k === "stairs") box(shell, o.x0, o.x1, o.y0, o.y1, .3, MAT.grey);
         else if (o.k === "bar") { box(shell, o.x0, o.x1, o.y0, o.y1, 1.1, MAT.dark); box(shell, o.x0 - 3, o.x1 + 3, o.y0 - 3, o.y1 + 3, .04, MAT.wood, 1.1); }
+        else if (o.k === "planter") box(shell, o.x0, o.x1, o.y0, o.y1, .7, MAT.green);
+        else if (o.k === "bench") box(shell, o.x0, o.x1, o.y0, o.y1, .45, MAT.wood);
+        else if (o.k === "square") box(shell, o.x0, o.x1, o.y0, o.y1, .45, MAT.grey);
+        else if (o.k === "block" && o.x1 - o.x0 <= 40) box(shell, o.x0, o.x1, o.y0, o.y1, 4.3, MAT.wall);
         else box(shell, o.x0, o.x1, o.y0, o.y1, o.k === "buffet" ? .9 : 1.6, MAT.wood);
       }
       info = { x0: 0, x1: T.x, y0: 0, y1: T.y, h: 2.4 }; return;
