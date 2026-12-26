@@ -47,9 +47,6 @@ JT.fixed = fromZones(JT.x, JT.y, JT_ZONES, [[380, 240], [400, 470], [560, 465], 
 /* Jara (restaurante): interior 29,6 × 20,2 m con columnas, bancadas, buffets y servicio */
 const jF = cv(70, 62, 37.95);
 const JR = { x: 2965, y: 2022, fixed: [
-  jF("block", 305, 368, 432, 525), jF("banquette", 520, 380, 610, 515), jF("banquette", 683, 380, 775, 515),
-  jF("bench", 165, 262, 255, 293), jF("bench", 445, 262, 620, 293), jF("bench", 755, 148, 787, 290), jF("bench", 65, 598, 130, 622), jF("bench", 200, 594, 322, 622),
-  jF("bench", 445, 594, 582, 622), jF("bench", 692, 594, 790, 770), jF("bench", 962, 594, 1150, 622),
   jF("buffet", 975, 110, 1125, 285), jF("buffet", 985, 725, 1150, 765),
   jF("service", 65, 620, 258, 800), jF("service", 1155, 262, 1200, 830)
 ].concat(cols(jF, [[600, 168], [768, 168], [990, 168], [373, 278], [512, 278], [600, 278], [768, 278], [990, 278], [240, 388], [373, 388], [512, 388], [600, 388], [768, 388], [990, 390], [1195, 390], [768, 448], [240, 503], [373, 503], [512, 503], [600, 503], [768, 503], [1195, 503], [240, 608], [512, 608], [768, 608], [990, 608], [1195, 608], [240, 720], [373, 720], [512, 720], [768, 720], [1195, 720], [512, 775], [768, 768], [990, 775]], 12)) };
@@ -61,6 +58,7 @@ const AZ = { x: 880, y: 1740, fixed: [
 /* Piscina y su entorno: vaso, piscinas pequeñas, jardineras y escaleras; las tumbonas son mobiliario móvil */
 const pF = cv(60, 105, 25.3);
 const PI = { x: 3715, y: 2115, fixed: [
+  pF("void", 88 - 25.3, 205 - 25.3, 972 + 25.3, 400 + 25.3), pF("void", 640 - 25.3, 130 - 25.3, 750 + 25.3, 200 + 25.3), pF("void", 795 - 25.3, 130 - 25.3, 905 + 25.3, 200 + 25.3),
   pF("pool", 88, 205, 972, 375), pF("pool", 88, 375, 312, 400), pF("pool", 605, 375, 972, 400),
   pF("pool", 640, 130, 750, 200), pF("pool", 795, 130, 905, 200),
   pF("planter", 600, 125, 635, 200), pF("planter", 755, 125, 790, 200), pF("planter", 908, 125, 940, 200),
@@ -95,7 +93,10 @@ const overFixed = (it, room = "tz") => OPEN[room].fixed.some(o => it.x > o.x0 &&
 const netArea = room => {
   if (!isOpen(room)) { const b = bounds(room); return (b.x1 - b.x0) * b.y1 / 1e4; }
   const T = OPEN[room];
-  return (T.x * T.y - T.fixed.reduce((t, o) => t + (o.x1 - o.x0) * (o.y1 - o.y0), 0)) / 1e4;
+  const c = 25, nx = Math.ceil(T.x / c), ny = Math.ceil(T.y / c), g = new Uint8Array(nx * ny);   /* unión de lo fijo, sin contar dos veces lo solapado */
+  for (const o of T.fixed) for (let j = Math.max(0, Math.floor(o.y0 / c)); j < Math.min(ny, Math.ceil(o.y1 / c)); j++) for (let i = Math.max(0, Math.floor(o.x0 / c)); i < Math.min(nx, Math.ceil(o.x1 / c)); i++) g[j * nx + i] = 1;
+  let free = 0; for (let k = 0; k < g.length; k++) if (!g[k]) free++;
+  return free * c * c / 1e4;
 };
 /* Studios: cm, estimados a escala sobre plano (±30 cm), pendientes de medir. x horizontal, y vertical. */
 const STUDIOS = { s1: { x: 640, y: 590, front: "top" }, s2: { x: 640, y: 400, front: "right" }, /* pared superior inclinada: 8,40 m a la izquierda y 7,65 m a la derecha; se monta en el rectángulo útil */

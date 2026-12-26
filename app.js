@@ -145,9 +145,9 @@ function terraceLayer() {
 }
 const OPEN_NOTE = {
   jt: "Borde curvo de la jardinera y árboles tomados del plano de la terraza (±1 m). Validar en sala.",
-  jr: "Columnas, bancadas, buffets y servicio leídos del plano de distribución (±1 m, sin cotas). Las zonas de mesas fijas se pueden retirar según el evento: validar en sala.",
+  jr: "Columnas, tabiques de servicio y estaciones de buffet fijos, leídos del plano (±1 m, sin cotas). Las bancadas no se cuentan: se retiran. Validar en sala.",
   az: "Barra isla, escaleras, columnas y asiento fijo leídos del plano de distribución (±1 m). Validar en sala.",
-  pi: "Entorno de la piscina: el vaso y las piscinas pequeñas no son montables. Medidas leídas del plano (±1 m). Exterior: plan de lluvia y seguridad junto al agua (barandas, distancia al borde) por confirmar.",
+  pi: "Entorno de la piscina: el vaso no es montable y se deja 1 m libre junto al agua. Tumbonas y camas se retiran. Medidas leídas del plano (±1 m). Exterior: plan de lluvia por confirmar.",
   esc: "Cinco plataformas dibujadas del plano de plataformas, sin cotas (escala estimada). Los aforos del plano (116 cóctel, 128 y 164 ceremonia) son orientativos, no una norma."
 };
 function openLayer(room) {
