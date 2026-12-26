@@ -105,15 +105,21 @@ const AZM = mk({ ...Q, outline: rectPx(597, 334, 682, 491.5), items: [
   ab("bar", 455, 575, 660, 845, "Barra"), ab("stairs", 545, 340, 650, 395), ab("stairs", 545, 1035, 650, 1095), ab("block", 735, 590, 800, 840, "Asiento fijo")
 ].concat([[395, 322], [545, 322], [655, 322], [805, 322], [395, 578], [395, 850], [538, 578], [535, 850], [800, 445], [800, 578], [800, 715], [800, 850], [800, 980], [395, 1105], [545, 1105], [655, 1105], [805, 1105]].map(aCol)) });
 /* Piscina y su entorno (recorte 2×): vaso y piscinas pequeñas con 1 m libre al borde; tumbonas y camas se retiran */
-const PIM = mk({ ox: 0, oy: 0, s: 25.3, outline: rectPx(60, 105, 1000, 640), holes: [
-  { k: "void", pts: [[62, 180], [998, 180], [998, 425], [580, 425], [580, 400], [337, 400], [337, 425], [62, 425]] },
-  { k: "void", pts: rectPx(615, 105, 775, 225) }, { k: "void", pts: rectPx(770, 105, 930, 225) },
-  { k: "pool", name: "Piscina (no montable)", pts: [[88, 205], [972, 205], [972, 400], [605, 400], [605, 375], [312, 375], [312, 400], [88, 400]] },
-  { k: "pool", pts: rectPx(640, 130, 750, 200) }, { k: "pool", pts: rectPx(795, 130, 905, 200) },
-  { k: "bar", name: "Costa Club", pts: rectPx(60, 105, 312, 150) }], items: [
-  { k: "stairs", x0: 570, y0: 125, x1: 600, y1: 200 }, { k: "stairs", x0: 943, y0: 125, x1: 972, y1: 200 },
-  { k: "block", name: "", x0: 600, y0: 125, x1: 635, y1: 200 }, { k: "block", name: "", x0: 755, y0: 125, x1: 790, y1: 200 }, { k: "block", name: "", x0: 908, y0: 125, x1: 940, y1: 200 },
-  { k: "block", name: "", x0: 315, y0: 578, x1: 605, y1: 630 }, { k: "block", name: "", x0: 685, y0: 580, x1: 720, y1: 620 }] });
+/* Piscina y su entorno: plano de la zona de la piscina (px del recorte, 16,2 px/m). Incluye la plataforma de madera de la izquierda (≈ 9 × 11 m, con el césped de paso hasta el paseo).
+   Los dos reservados de obra y sus jardineras (arriba a la derecha) NO son agua y no se pueden mover. */
+const PS = { ox: 0, oy: 0, s: 16.2 };
+const pcol = (x, y) => ({ k: "col", x0: x - 3.5, y0: y - 3.5, x1: x + 3.5, y1: y + 3.5 });
+const PIM = mk({ ...PS, outline: [[47, 142], [262, 142], [262, 98], [925, 98], [925, 440], [262, 440], [262, 325], [47, 325]], holes: [
+  { k: "pool", name: "Piscina (no montable)", pts: [[331, 172], [897, 172], [897, 297], [662, 297], [662, 281], [475, 281], [475, 297], [331, 297]] }],
+  items: [
+  { k: "stairs", x0: 640, y0: 120, x1: 660, y1: 172 }, { k: "planter", x0: 660, y0: 120, x1: 681, y1: 172 },
+  { k: "block", name: "Reservado (obra)", x0: 681, y0: 120, x1: 757, y1: 172 }, { k: "planter", x0: 757, y0: 120, x1: 779, y1: 172 },
+  { k: "block", name: "Reservado (obra)", x0: 779, y0: 120, x1: 855, y1: 172 }, { k: "planter", x0: 855, y0: 120, x1: 877, y1: 172 },
+  { k: "stairs", x0: 877, y0: 120, x1: 897, y1: 172 },
+  { k: "bar", name: "Costa Club", x0: 305, y0: 98, x1: 474, y1: 135 },
+  { k: "planter", x0: 478, y0: 413, x1: 720, y1: 440 }, { k: "planter", x0: 720, y0: 416, x1: 925, y1: 426 },
+  { k: "planter", x0: 307, y0: 365, x1: 345, y1: 440 }, { k: "planter", x0: 437, y0: 400, x1: 449, y1: 440 },
+  ...[[47, 144], [122, 141], [195, 145], [47, 325], [122, 324], [195, 324], [47, 240], [195, 239]].map(([x, y]) => pcol(x, y))] });
 /* Escondido Rooftop: 5 plataformas (plano de plataformas, 1 px = 3,2 cm; origen en la plataforma 5). Estimado, sin cotas. */
 const px = (a, b, c, d) => [(a - 100) * 3.2, (b - 70) * 3.2, (c - 100) * 3.2, (d - 70) * 3.2];
 const ESC_ZONES = [
