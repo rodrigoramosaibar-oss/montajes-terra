@@ -48,12 +48,23 @@ const GROUPS = ["Salones", "Exteriores", "Restaurantes y bares", "Azul y lounges
 const canvas = $("hotelCanvas"), stage = canvas.parentElement;
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-const scene = new THREE.Scene(); scene.background = new THREE.Color(0xd9e9f0); scene.fog = new THREE.Fog(0xd9e9f0, 380, 780);
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.25;
+const scene = new THREE.Scene();
+{ // cielo en degradado, del azul al blanco calido del horizonte
+  const cv = document.createElement("canvas"); cv.width = 4; cv.height = 256; const g = cv.getContext("2d"), gr = g.createLinearGradient(0, 0, 0, 256);
+  gr.addColorStop(0, "#9cc7e2"); gr.addColorStop(.55, "#cfe3ee"); gr.addColorStop(1, "#f3ecde"); g.fillStyle = gr; g.fillRect(0, 0, 4, 256);
+  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; scene.background = t;
+}
+scene.fog = new THREE.Fog(0xe3ecee, 420, 900);
 const camera = new THREE.PerspectiveCamera(38, 1, 1, 1500);
 const controls = new OrbitControls(camera, canvas);
 controls.enableDamping = true; controls.dampingFactor = .09; controls.maxPolarAngle = Math.PI / 2 - .03; controls.minDistance = 12; controls.maxDistance = 520; controls.screenSpacePanning = false;
-scene.add(new THREE.HemisphereLight(0xffffff, 0xd2dce0, 1.9));
-const sun = new THREE.DirectionalLight(0xffffff, 1.5); sun.position.set(-120, 220, 260); scene.add(sun);
+scene.add(new THREE.HemisphereLight(0xfff6e6, 0xd9cfba, 1.7));
+const sun = new THREE.DirectionalLight(0xfff1d6, 2.4); sun.position.set(-140, 210, 200); sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -.0004; sun.shadow.normalBias = .6;
+Object.assign(sun.shadow.camera, { left: -150, right: 150, top: 120, bottom: -120, near: 10, far: 700 });
+sun.target.position.set(165, 0, 60); scene.add(sun.target); scene.add(sun);
 
 const std2 = std;
 function prism(pts, elev, h, mat, parent = scene) {                  // polígono (pt) extruido en vertical
@@ -61,68 +72,143 @@ function prism(pts, elev, h, mat, parent = scene) {                  // polígon
   const m = new THREE.Mesh(new THREE.ExtrudeGeometry(sh, { depth: h, bevelEnabled: false }), mat);
   m.rotation.x = -Math.PI / 2; m.position.y = elev; parent.add(m); return m;
 }
+/* ---------- fachadas encaladas con ventanas en arco (textura por baya y planta) ---------- */
+const BAY = 4, FLOOR = 3.4;
+const texCache = new Map();
+function facadeTex(base = "#f6f1e6", kind = "win") {
+  const key = base + kind; if (texCache.has(key)) return texCache.get(key);
+  const cv = document.createElement("canvas"); cv.width = cv.height = 256; const g = cv.getContext("2d");
+  g.fillStyle = base; g.fillRect(0, 0, 256, 256);
+  g.fillStyle = "rgba(60,40,20,.05)"; g.fillRect(0, 248, 256, 8);                         // canto de forjado
+  const arch = (x, y, w, h, fill) => { g.beginPath(); g.moveTo(x, y + h); g.lineTo(x, y + w / 2); g.arc(x + w / 2, y + w / 2, w / 2, Math.PI, 0); g.lineTo(x + w, y + h); g.closePath(); g.fillStyle = fill; g.fill(); };
+  if (kind === "arch") {                                                                  // vidrieras en arco del salon / restaurante
+    arch(40, 40, 176, 208, "#f9f5ea"); arch(52, 52, 152, 196, "#4c6068");
+    g.fillStyle = "rgba(255,255,255,.28)"; g.fillRect(62, 100, 5, 148); g.fillRect(126, 100, 5, 148); g.fillRect(190, 100, 5, 148);
+  } else {
+    arch(66, 56, 124, 168, "#fffdf6"); arch(74, 64, 108, 160, "#7f9fae");
+    g.fillStyle = "rgba(255,255,255,.35)"; g.fillRect(126, 100, 4, 124);
+    g.fillStyle = "#e9c46a"; g.fillRect(60, 44, 136, 14);                                  // toldo
+    g.fillStyle = "#fff3cf"; for (let i = 0; i < 136; i += 17) g.fillRect(60 + i, 44, 8.5, 14);
+  }
+  const t = new THREE.CanvasTexture(cv); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; texCache.set(key, t); return t;
+}
+function wallGeo(pts, elev, h, bay = BAY, fh = FLOOR) {                                  // paredes con UV por baya/planta
+  const P = [], U = [], idx = []; let i0 = 0;
+  for (let i = 0; i < pts.length; i++) {
+    const a = pts[i], b = pts[(i + 1) % pts.length], ax = a[0] * K, az = a[1] * K, bx = b[0] * K, bz = b[1] * K, L = Math.hypot(bx - ax, bz - az); if (L < .05) continue;
+    P.push(ax, elev, az, bx, elev, bz, bx, elev + h, bz, ax, elev + h, az);
+    const u = Math.max(1, Math.round(L / bay)), v = Math.max(.35, h / fh); U.push(0, 0, u, 0, u, v, 0, v);
+    idx.push(i0, i0 + 1, i0 + 2, i0, i0 + 2, i0 + 3); i0 += 4;
+  }
+  const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(P, 3)); g.setAttribute("uv", new THREE.Float32BufferAttribute(U, 2)); g.setIndex(idx); g.computeVertexNormals(); return g;
+}
+function roofGeo(pts, y) {
+  const g = new THREE.ShapeGeometry(new THREE.Shape(pts.map(([x, z]) => new THREE.Vector2(x * K, -z * K)))); g.rotateX(-Math.PI / 2); g.translate(0, y, 0); return g;
+}
+const wallMat = (base, kind = "win") => new THREE.MeshStandardMaterial({ map: facadeTex(base, kind), roughness: .9, side: THREE.DoubleSide });
 const massing = [];
-const ghost = std(0xf8fafb, { transparent: true, opacity: .42, roughness: 1, depthWrite: false });
-const ghostEdge = new THREE.LineBasicMaterial({ color: 0x141414, transparent: true, opacity: .3 });
-function building(pts, h) {
-  const m = prism(pts, 0, h, ghost); massing.push(m);
-  m.add(new THREE.LineSegments(new THREE.EdgesGeometry(m.geometry, 20), ghostEdge));
-  for (let y = 3.4; y < h - .5; y += 3.4) { const lp = new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(pts.map(([x, z]) => new THREE.Vector3(x * K, -z * K, y))), ghostEdge); m.add(lp); }
-  return m;
+const roofMat = std(0xe6dfd0, { roughness: .95 }), parapetMat = std(0xf8f5ee, { roughness: .9, side: THREE.DoubleSide });
+function building(pts, h, base = "#f6f1e6", kind = "win") {
+  const fl = Math.max(1, Math.round(h / FLOOR)), hh = fl * FLOOR > h + 1.2 ? h : h;
+  const w = new THREE.Mesh(wallGeo(pts, 0, hh), wallMat(base, kind)); w.castShadow = w.receiveShadow = true;
+  const r = new THREE.Mesh(roofGeo(pts, hh + .02), roofMat); r.receiveShadow = true;
+  const pr = new THREE.Mesh(wallGeo(pts, hh, .7, 8, .7), parapetMat); pr.castShadow = true;
+  scene.add(w, r, pr); massing.push(w); return w;
 }
 const inPoly = (x, y, p) => { let c = false; for (let i = 0, j = p.length - 1; i < p.length; j = i++) if ((p[i][1] > y) !== (p[j][1] > y) && x < (p[j][0] - p[i][0]) * (y - p[i][1]) / (p[j][1] - p[i][1]) + p[i][0]) c = !c; return c; };
 
-// terreno
-const ground = new THREE.Mesh(new THREE.PlaneGeometry(1600, 1200), std(0xf3efe6)); ground.rotation.x = -Math.PI / 2; ground.position.set(170, -.06, 108); scene.add(ground);
-const sea = new THREE.Mesh(new THREE.PlaneGeometry(1600, 500), std(0x9fd0e2, { roughness: .3 })); sea.rotation.x = -Math.PI / 2; sea.position.set(170, -.05, 470); scene.add(sea);
-prism(MAP.garden, 0, .03, std(0xd7e5d0));                              // jardín
-prism(rc(497, 290, 606, 345), 0, .05, std(0xe1d9c5));                  // solárium
-// edificios (masas translúcidas, con los pisos de la leyenda del plano)
-building(MAP.terraBlock, 4.6);
-building(MAP.studio3Block, 8); building(MAP.reception, 8.5);
-building(rc(710, 323, 759, 434), 12.5);                                // 1 Atrium (Patio)
+/* ---------- terreno ---------- */
+const rec = m => { m.castShadow = m.receiveShadow = true; return m; };
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(1800, 1400), std(0xf1ecdd)); ground.rotation.x = -Math.PI / 2; ground.position.set(170, -.06, 108); ground.receiveShadow = true; scene.add(ground);
+const sand = new THREE.Mesh(new THREE.PlaneGeometry(1800, 40), std(0xeedfbf)); sand.rotation.x = -Math.PI / 2; sand.position.set(170, -.055, 214); scene.add(sand);
+const sea = new THREE.Mesh(new THREE.PlaneGeometry(1800, 520), std(0x5fb3cc, { roughness: .25, metalness: .1 })); sea.rotation.x = -Math.PI / 2; sea.position.set(170, -.05, 494); scene.add(sea);
+{ const cv = document.createElement("canvas"); cv.width = cv.height = 128; const g = cv.getContext("2d"); g.fillStyle = "#cfdcc0"; g.fillRect(0, 0, 128, 128);
+  for (let i = 0; i < 900; i++) { g.fillStyle = `rgba(${90 + Math.random() * 40|0},${130 + Math.random() * 50|0},${80 + Math.random() * 30|0},.18)`; g.fillRect(Math.random() * 128, Math.random() * 128, 2 + Math.random() * 3, 2 + Math.random() * 3); }
+  const t = new THREE.CanvasTexture(cv); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(24, 24); t.colorSpace = THREE.SRGBColorSpace;
+  const gm = prism(MAP.garden, 0, .03, std(0xffffff, { map: t })); gm.receiveShadow = true; }                              // cesped
+{ const sol = prism(rc(497, 290, 606, 345), 0, .06, std(0xe6dccb)); sol.receiveShadow = true; }                              // solarium de piedra
+/* edificios: volumenes del plano con los pisos de la leyenda */
+building(MAP.terraBlock, 4.6, "#f3ede0", "arch");
+building(MAP.studio3Block, 8); building(MAP.reception, 8.5, "#f6f1e6", "arch");
+building(rc(710, 323, 759, 434), 12.5);                                // 1 Atrium
 building(rc(521, 434, 688, 479), 24);                                  // 2 Mirador
-building(MAP.miramar, 7.3);                                             // 3 Miramar (Mediterráneo)
-building(MAP.jardin, 8);                                              // 4 El Jardín (Abanico)
-building(MAP.spa, 5);                                                  // 7 Gym & Spa
-building(rc(670, 265, 705, 283), 4.6); building(rc(670, 335, 706, 354), 4.6); building(rc(670, 292, 706, 328), 4.6);   // living, library, recepción
-building(rc(621, 264, 663, 371), 5);                                   // bloque de Azul
-// árboles
+building(MAP.miramar, 7.3);                                             // 3 Miramar
+building(MAP.jardin, 8);                                                // 4 El Jardin
+building(MAP.spa, 5, "#f1eadb", "arch");                               // 7 Gym & Spa
+building(rc(670, 265, 705, 283), 4.6, "#f3ede0", "arch"); building(rc(670, 335, 706, 354), 4.6, "#f3ede0", "arch"); building(rc(670, 292, 706, 328), 4.6);
+building(rc(621, 264, 663, 371), 5, "#f3ede0", "arch");
+/* vegetacion: frondosos, pinos piñoneros y palmeras */
 {
-  const trunk = std(0x6b5a3e), leaf = std(0x6fa07a); let s = 11; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
-  const N = 90, T = new THREE.InstancedMesh(new THREE.CylinderGeometry(.25, .3, 3, 6), trunk, N), L = new THREE.InstancedMesh(new THREE.SphereGeometry(2.4, 10, 8), leaf, N), m = new THREE.Matrix4();
+  let s = 11; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647, m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), v3 = new THREE.Vector3(), sc3 = new THREE.Vector3();
   const blocked = (x, y) => [MAP.jardin, MAP.miramar, MAP.spa].some(p => inPoly(x, y, p)) || (x > 490 && x < 610 && y > 285 && y < 345) || (x > 477 && x < 549 && y < 257 && y > 190) || (x > 490 && x < 530 && y > 248 && y < 302) || (x > 521 && x < 566 && y > 370 && y < 424);
-  for (let i = 0; i < N; i++) {
-    let x, y, t = 0; do { x = 340 + rnd() * 225; y = 202 + rnd() * 245; t++; } while ((!inPoly(x, y, MAP.garden) || blocked(x, y)) && t < 60);
-    const sc = .8 + rnd() * .7; m.makeScale(sc, sc, sc).setPosition(x * K, 1.5 * sc, y * K); T.setMatrixAt(i, m); m.makeScale(sc, sc, sc).setPosition(x * K, 4 * sc, y * K); L.setMatrixAt(i, m);
-  }
-  scene.add(T, L);
+  const pts = []; for (let i = 0; i < 110; i++) { let x, y, t = 0; do { x = 340 + rnd() * 225; y = 202 + rnd() * 245; t++; } while ((!inPoly(x, y, MAP.garden) || blocked(x, y)) && t < 60); pts.push([x * K, y * K, .75 + rnd() * .7, rnd(), rnd() * 6.28]); }
+  const broad = pts.filter(p => p[3] < .45), pine = pts.filter(p => p[3] >= .45 && p[3] < .75), palm = pts.filter(p => p[3] >= .75);
+  const inst = (geo, mat, list, place) => { const im = new THREE.InstancedMesh(geo, mat, list.length * (place.n || 1)); let k = 0; for (const p of list) for (let j = 0; j < (place.n || 1); j++) { place.fn(p, j, m, q, e, v3, sc3); im.setMatrixAt(k++, m); } im.castShadow = true; scene.add(im); return im; };
+  const T = (m, x, y, z, sx, sy, sz, ry = 0, rx = 0, rz = 0) => { e.set(rx, ry, rz); q.setFromEuler(e); m.compose(v3.set(x, y, z), q, sc3.set(sx, sy, sz)); };
+  // frondosos
+  inst(new THREE.CylinderGeometry(.22, .32, 3, 6), std(0x6b5a3e), broad, { fn: (p, j, mm) => T(mm, p[0], 1.5 * p[2], p[1], p[2], p[2], p[2]) });
+  inst(new THREE.IcosahedronGeometry(2.6, 1), std(0x6f9a6c, { flatShading: true }), broad, { fn: (p, j, mm) => T(mm, p[0], 4.6 * p[2], p[1], p[2], p[2] * .9, p[2]) });
+  // pinos
+  inst(new THREE.CylinderGeometry(.2, .3, 7, 6), std(0x6b5a3e), pine, { fn: (p, j, mm) => T(mm, p[0], 3.5 * p[2], p[1], p[2], p[2], p[2]) });
+  inst(new THREE.SphereGeometry(3.4, 10, 6), std(0x4f7a55, { flatShading: true }), pine, { fn: (p, j, mm) => T(mm, p[0], 8.2 * p[2], p[1], p[2] * .95, p[2] * .5, p[2] * .95) });
+  // palmeras: tronco + 9 frondas
+  inst(new THREE.CylinderGeometry(.18, .3, 8, 6), std(0x9a8566), palm, { fn: (p, j, mm) => T(mm, p[0], 4 * p[2], p[1], p[2], p[2], p[2]) });
+  const frond = new THREE.ConeGeometry(.45, 4.2, 4); frond.rotateZ(Math.PI / 2); frond.translate(2.1, 0, 0);
+  inst(frond, std(0x4e8a4f, { flatShading: true }), palm, { n: 9, fn: (p, j, mm) => { const a = j / 9 * 6.28 + p[4]; T(mm, p[0], 8.1 * p[2], p[1], p[2], p[2] * .35, p[2], a, 0, -.35); } });
+}
+/* tumbonas coral y sombrillas de flecos alrededor de la piscina */
+{
+  const L = new THREE.BoxGeometry(.8, .26, 1.9), lounger = std(0xc4624c, { roughness: .8 }), m = new THREE.Matrix4(), list = [];
+  const x0 = 499 * K, x1 = 604 * K;
+  for (const [z, dir] of [[303.3 * K, -1], [334.7 * K, 1]]) for (let x = x0 + 1; x < x1 - 1; x += 1.7) list.push([x, z, dir]);
+  const im = new THREE.InstancedMesh(L, lounger, list.length); list.forEach((p, i) => { m.makeTranslation(p[0], .22, p[1] + p[2] * .2); im.setMatrixAt(i, m); }); im.castShadow = true; scene.add(im);
+  const cv = document.createElement("canvas"); cv.width = 256; cv.height = 32; const g = cv.getContext("2d"); for (let i = 0; i < 16; i++) { g.fillStyle = i % 2 ? "#f7efd8" : "#e9b73a"; g.fillRect(i * 16, 0, 16, 32); }
+  const st = new THREE.CanvasTexture(cv); st.colorSpace = THREE.SRGBColorSpace; st.wrapS = THREE.RepeatWrapping;
+  const um = new THREE.ConeGeometry(2.3, .9, 16, 1, true), ub = std(0xffffff, { map: st, side: THREE.DoubleSide }), pole = new THREE.CylinderGeometry(.04, .04, 2.4, 5);
+  const us = list.filter((p, i) => i % 4 === 1), U = new THREE.InstancedMesh(um, ub, us.length), Pm = new THREE.InstancedMesh(pole, std(0x7a6a52), us.length);
+  us.forEach((p, i) => { m.makeTranslation(p[0] + .9, 2.5, p[1] + p[2] * 1.6); U.setMatrixAt(i, m); m.makeTranslation(p[0] + .9, 1.2, p[1] + p[2] * 1.6); Pm.setMatrixAt(i, m); }); U.castShadow = true; scene.add(U, Pm);
 }
 
-// espacios seleccionables
+/* ---------- espacios seleccionables ---------- */
 const pick = [];
 for (const sp of SPACES) {
-  const mat = std(sp.color, { transparent: true, opacity: sp.id === "pool" ? .8 : .93, emissive: 0x000000, roughness: sp.id === "pool" ? .15 : .7 });
+  const solid = sp.parts.some(p => p.h > 1) && !sp.ghost, isWater = sp.id === "pool";
+  const tint = "#" + new THREE.Color(sp.color).lerp(new THREE.Color(0xf7f2e6), .4).getHexString();
+  const mat = solid ? new THREE.MeshStandardMaterial({ map: facadeTex(tint, sp.group === "Salones" || sp.group === "Restaurantes y bares" || sp.group === "Azul y lounges" ? "arch" : "win"), roughness: .85, side: THREE.DoubleSide })
+    : std(isWater ? 0xe8dfcc : sp.color, { transparent: true, opacity: .96, roughness: .8 });
   if (sp.ghost) { mat.opacity = .001; mat.depthWrite = false; }
-  sp.mat = mat;
+  sp.mat = mat; sp.mats = [mat];
   for (const pt of sp.parts) {
-    const m = prism(pt.poly, pt.elev, pt.h, mat); m.userData.id = sp.id; pick.push(m);
-    if (!sp.ghost) m.add(new THREE.LineSegments(new THREE.EdgesGeometry(m.geometry, 20), new THREE.LineBasicMaterial({ color: 0x141414, transparent: true, opacity: .55 })));
+    if (solid && pt.h > 1) {
+      const w = new THREE.Mesh(wallGeo(pt.poly, pt.elev, pt.h), mat); w.castShadow = w.receiveShadow = true; w.userData.id = sp.id; scene.add(w); pick.push(w);
+      const rm = std(new THREE.Color(sp.color).lerp(new THREE.Color(0xf0eadb), .35).getHex(), { roughness: .9 }); sp.mats.push(rm);
+      const r = new THREE.Mesh(roofGeo(pt.poly, pt.elev + pt.h + .02), rm); r.userData.id = sp.id; r.receiveShadow = true; scene.add(r); pick.push(r);
+      const pr = new THREE.Mesh(wallGeo(pt.poly, pt.elev + pt.h, .45, 8, .45), parapetMat); pr.castShadow = true; scene.add(pr);
+    } else {
+      const m = prism(pt.poly, pt.elev, pt.h, mat); m.userData.id = sp.id; m.receiveShadow = true; pick.push(m);
+      if (!sp.ghost) m.add(new THREE.LineSegments(new THREE.EdgesGeometry(m.geometry, 20), new THREE.LineBasicMaterial({ color: 0x3a3226, transparent: true, opacity: .35 })));
+    }
   }
-  if (sp.id === "esc") {                                                // base de azotea y piscina de la plataforma 4
+  if (isWater) { const wv = prism(rc(501, 310.5, 602, 327.5), .1, .14, std(0x2fb3c9, { roughness: .08, metalness: .2 })); wv.receiveShadow = true; }
+  if (sp.id === "esc") {                                                // azotea con suelo ajedrezado, sombrillas y piscina de la plataforma 4
     prism(MAP.miramar, ESC_ELEV - .1, .1, std(0xd8d1c0));
     prism(rc(321, 446, 337, 470), ESC_ELEV + 3 * .35 + .35, .08, std(0x4fb0c8, { roughness: .2 }));
+    const cv = document.createElement("canvas"); cv.width = cv.height = 64; const g = cv.getContext("2d"); g.fillStyle = "#f4efe3"; g.fillRect(0, 0, 64, 64); g.fillStyle = "#d9c9ad"; g.fillRect(0, 0, 32, 32); g.fillRect(32, 32, 32, 32);
+    const ct = new THREE.CanvasTexture(cv); ct.wrapS = ct.wrapT = THREE.RepeatWrapping; ct.colorSpace = THREE.SRGBColorSpace; ct.repeat.set(1, 1);
+    for (const [x0, y0, x1, y1, el] of ESC.map((r, i) => [...r, ESC_ELEV + i * .35 + .35])) if (x0 !== 320) { const tx = ct.clone(); tx.needsUpdate = true; tx.repeat.set((x1 - x0) * K / 1.2, (y1 - y0) * K / 1.2); const f = prism(rc(x0 + .5, y0 + .5, x1 - .5, y1 - .5), el, .03, std(0xffffff, { map: tx })); f.receiveShadow = true; }
+    const um = new THREE.ConeGeometry(1.6, .6, 12, 1, true), ub = std(0xf4ead2, { side: THREE.DoubleSide });
+    for (let i = 0; i < 9; i++) { const x = (306 + 12 * i) * K, z = (446 + (i % 2) * 20) * K, el = ESC_ELEV + Math.min(4, Math.floor(i / 2)) * .35 + .35;
+      const um1 = new THREE.Mesh(um, ub); um1.position.set(x, el + 2.2, z); um1.castShadow = true; scene.add(um1); const pl = new THREE.Mesh(new THREE.CylinderGeometry(.04, .04, 2.2, 5), std(0x7a6a52)); pl.position.set(x, el + 1.1, z); scene.add(pl); }
   }
-  if (sp.id !== "garden") {                                             // rótulo
+  if (sp.id !== "garden") {                                             // rotulo
     const cv = document.createElement("canvas"); cv.width = 512; cv.height = 128; const g = cv.getContext("2d");
-    g.font = "700 54px 'Schibsted Grotesk',system-ui,sans-serif"; g.textAlign = "center"; g.textBaseline = "middle";
-    const w = g.measureText(sp.name).width + 44; g.fillStyle = "rgba(255,255,255,.94)"; g.beginPath(); g.roundRect(256 - w / 2, 22, w, 84, 42); g.fill(); g.fillStyle = "#0f2a3a"; g.fillText(sp.name, 256, 66);
+    g.font = "500 54px 'Jost','Schibsted Grotesk',system-ui,sans-serif"; g.textAlign = "center"; g.textBaseline = "middle";
+    const w = g.measureText(sp.name).width + 44; g.fillStyle = "rgba(10,10,10,.88)"; g.beginPath(); g.roundRect(256 - w / 2, 22, w, 84, 42); g.fill(); g.fillStyle = "#fff"; g.fillText(sp.name, 256, 66);
     const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace;
     const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, depthTest: false, transparent: true })); s.scale.set(16, 4, 1); s.renderOrder = 10;
     s.position.set((sp.bbox[0] + sp.bbox[2]) / 2 * K, sp.elev + sp.h + 4.5, (sp.bbox[1] + sp.bbox[3]) / 2 * K); scene.add(s); sp.label = s;
   }
 }
-
 /* ---------- interacción ---------- */
 const ray = new THREE.Raycaster(), mouse = new THREE.Vector2();
 let hover = null, selected = null, down = null, anim = null, hActive = true;
@@ -131,7 +217,7 @@ function hit(e) {
   ray.setFromCamera(mouse, camera); const h = ray.intersectObjects(pick, false)[0]; return h ? SPACES.find(s => s.id === h.object.userData.id) : null;
 }
 function paint() {
-  for (const sp of SPACES) { const m = sp.mat; m.emissive.setHex(sp === selected ? 0x7a5200 : sp === hover ? 0x3d2a00 : 0); m.emissiveIntensity = sp === selected ? .9 : .6; if (sp.id === "garden") m.opacity = sp === selected ? .35 : sp === hover ? .22 : .001; }
+  for (const sp of SPACES) { for (const m of sp.mats) { m.emissive.setHex(sp === selected ? 0x7a5200 : sp === hover ? 0x3d2a00 : 0); m.emissiveIntensity = sp === selected ? .9 : .6; } if (sp.id === "garden") sp.mat.opacity = sp === selected ? .35 : sp === hover ? .22 : .001; }
 }
 canvas.addEventListener("pointermove", e => { if (e.buttons) return; const h = hit(e); if (h !== hover) { hover = h; canvas.style.cursor = h ? "pointer" : "grab"; paint(); } });
 canvas.addEventListener("pointerdown", e => { down = [e.clientX, e.clientY]; });
