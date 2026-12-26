@@ -155,15 +155,8 @@ const PN = mk({ ...R2, outline: [[130, 145], [1290, 145], [1290, 384], [510, 384
 /* Jara Terrace, rehecha del plano original (px del plano adjunto, 9,09 px/m): zona blanca junto a la fachada de Jara, con borde curvo a la izquierda,
    palmeras y árboles existentes, y 3 plataformas rectangulares a la izquierda (en la franja de árboles) donde caben más mesas. */
 const crOpen = (P, n = 6) => { const o = []; for (let i = 0; i < P.length - 1; i++) { const p0 = P[Math.max(0, i - 1)], p1 = P[i], p2 = P[i + 1], p3 = P[Math.min(P.length - 1, i + 2)]; for (let k = 0; k < n; k++) { const t = k / n, t2 = t * t, t3 = t2 * t; o.push([0, 1].map(d => .5 * (2 * p1[d] + (-p0[d] + p2[d]) * t + (2 * p0[d] - 5 * p1[d] + 4 * p2[d] - p3[d]) * t2 + (-p0[d] + 3 * p1[d] - 3 * p2[d] + p3[d]) * t3))); } } o.push(P[P.length - 1]); return o; };
-const JTM = mk({ ...Q, smooth: false, outline: [
-  [406, 598], ...crOpen([[330, 598], [310, 610], [293, 625]], 5),
-  [232, 625], [232, 645], [283, 645], ...crOpen([[283, 645], [273, 657], [265, 668]], 4),
-  [224, 668], [224, 690], [264, 690], ...crOpen([[264, 690], [263, 712], [268, 730]], 4),
-  [222, 730], [222, 752], [282, 752], [340, 752], [384, 750], [406, 748]],
-  holes: [[342, 633, 8], [343, 676, 8], [368, 677, 8], [322, 707, 8], [357, 717, 8], [286, 706, 15], [265, 633, 9], [262, 672, 9], [262, 718, 10], [278, 738, 10]].map(([a, b, r]) => ({ k: "tree", c: [a, b], r })) });
 const OPEN = {
   tz: { ...TERRACE, base: { right: 0, left: 200, top: 605, bottom: 440 }, clear: { x0: 960, x1: 2350, y0: 620, y1: 1620 } },
-  jt: { ...JTM, no: ["imperial"], base: NO_BASE, clear: whole(JTM.x, JTM.y) },
   jr: { ...JRM, base: NO_BASE, clear: whole(JRM.x, JRM.y) },
   lv: { ...LV, base: NO_BASE, clear: whole(LV.x, LV.y) }, lb: { ...LB, base: NO_BASE, clear: whole(LB.x, LB.y) },
   l1: { ...L1, base: NO_BASE, clear: whole(L1.x, L1.y) }, l2: { ...L2, base: NO_BASE, clear: whole(L2.x, L2.y) },
@@ -192,6 +185,18 @@ function combineOpen(pieces, label) {
   return { x, y, fixed, no, base: NO_BASE, clear: whole(x, y), draw: { outline: outlines[0], outlines, floors: pieces.map(p => p.floor), holes, items, label, smooth: false } };
 }
 const pieceOf = id => { const T = OPEN[id]; return { outline: T.draw.outline, holes: T.draw.holes, items: T.draw.items, no: T.no, floor: FLOOR_KIND[id] }; };
+/* Jara Terrace, rehecha del recorte del plano original (3x, 47,4 px/m): terraza pegada a la fachada de Jara, limitada por el borde curvo (jardinera),
+   con 5 palmeras existentes (EX), y 3 plataformas rectangulares a la izquierda de la línea discontinua roja. Las plataformas son piezas separadas (entre ambas hay jardín). */
+{
+  const O = [230, 118, 47.4], c = ([a, b]) => [Math.round((a - O[0]) / O[2] * 100), Math.round((b - O[1]) / O[2] * 100)];
+  const poly = P => P.map(c), tree = ([a, b], r = 34) => ({ k: "tree", pts: circPx([a, b], r).map(c) });
+  const T = [[1185, 118], [950, 125], [925, 160], [912, 210], [905, 270], [885, 335], [845, 395], [790, 440], [735, 490], [690, 545], [665, 600], [660, 660], [668, 720], [690, 780], [730, 835], [790, 872], [870, 888], [960, 888], [1005, 870], [1022, 830], [1030, 795], [1060, 780], [1110, 777], [1185, 777]];
+  const pc = (outline, holes = []) => ({ outline: poly(outline), holes: holes.map(h => tree(h)), items: [], no: ["imperial"], floor: "stone", dx: 0, dy: 0 });
+  OPEN.jt = { ...combineOpen([
+    pc(T, [[838, 300], [843, 540], [1005, 520], [755, 685], [940, 755]]),
+    pc(rectPx(275, 130, 383, 282)), pc(rectPx(255, 355, 383, 515)), pc(rectPx(230, 605, 383, 822))], "Jara Terrace"), base: NO_BASE };
+  OPEN.jt.clear = whole(OPEN.jt.x, OPEN.jt.y);
+}
 /* "az+at+l1" (espacios del lobby/Azul) o "123+tz" (Terra + Terraza). Devuelve true si el id es válido y queda registrado. */
 function ensureRoom(room) {
   if (room in OPEN || room in STUDIOS || isTerra(room) || ROOMS[room] !== undefined && !String(room).includes("+")) return true;
