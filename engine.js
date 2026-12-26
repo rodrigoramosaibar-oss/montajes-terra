@@ -80,7 +80,7 @@ const jb = (k, x0, y0, x1, y1, name) => { const [a, b] = jc(x0, y0), [c, d] = jc
 const jCol = ([cx, cy]) => { const [a, b] = jc(cx, cy); return { k: "col", x0: a - 2.3, y0: b - 2.3, x1: a + 2.3, y1: b + 2.3 }; };
 const JRM = mk({ ...Q, outline: rectPx(410.4, 598, 679, 782), items: [
   jb("buffet", 1130, 100, 1305, 290, "Buffet frío"), jb("buffet", 1150, 835, 1350, 890, "Buffet caliente"),
-  jb("block", 330, 410, 490, 600, "Reservado"), jb("bar", 570, 425, 700, 585, "Barra"), jb("bar", 785, 425, 910, 585, "Barra"),
+  jb("block", 330, 410, 490, 600, "Reservado"), jb("bar", 570, 425, 700, 585, "Barra"),
   jb("service", 50, 715, 270, 955, "Servicio"), jb("service", 1340, 290, 1400, 715, "Servicio y aseos")
 ].concat([[688, 170], [888, 170], [1158, 170], [415, 302], [582, 302], [688, 302], [888, 302], [1158, 302], [255, 437], [415, 437], [582, 437], [688, 437], [888, 437], [1158, 437], [888, 507], [255, 572], [415, 572], [582, 572], [688, 572], [888, 572], [255, 697], [582, 697], [888, 697], [1158, 697], [255, 833], [415, 833], [582, 833], [888, 833], [582, 897], [888, 890], [1158, 900]].map(jCol)) });
 /* Azul Lounge (cóctel bar): 9 × 17,4 m, del plano adjunto (recorte 5×, origen (520,270)): barra isla, dos escaleras, asiento fijo este y columnas */
@@ -132,9 +132,13 @@ const GS = mk({ ...Q, outline: rectPx(346, 78, 572, 114) });
 const GI = mk({ ...Q, outline: rectPx(346, 250, 572, 282) });
 /* Paseo norte de la piscina (entre el Costa Club y la terraza de Terra) */
 const PN = mk({ ...R2, outline: [[130, 145], [1290, 145], [1290, 384], [510, 384], [510, 270], [250, 270], [250, 300], [130, 300]], holes: [{ k: "planter", pts: rect2(575, 238, 830, 296) }] });
-/* Jara Terrace: contorno curvo del plano (recorte 4×) + plataformas de la izquierda (franja entre árboles, junto al césped), donde caben más mesas.
+/* Jara Terrace: contorno curvo del plano (recorte 4×) + 3 plataformas rectangulares a la izquierda (según plano), donde caben más mesas.
    Las plataformas están medidas a ojo sobre el plano (≈ 6 × 7 m): confirmar con Rodrigo. */
-const JTM = mk({ smooth: true, ox: 0, oy: 0, s: 50.6, outline: [[500, 45], [750, 45], [750, 725], [600, 740], [572, 765], [560, 810], [520, 850], [420, 865], [320, 855], [250, 820], [195, 790], [-105, 790], [-105, 430], [215, 430], [260, 400], [330, 360], [395, 310], [430, 250], [455, 170], [462, 90]],
+const crOpen = (P, n = 6) => { const o = []; for (let i = 0; i < P.length - 1; i++) { const p0 = P[Math.max(0, i - 1)], p1 = P[i], p2 = P[i + 1], p3 = P[Math.min(P.length - 1, i + 2)]; for (let k = 0; k < n; k++) { const t = k / n, t2 = t * t, t3 = t2 * t; o.push([0, 1].map(d => .5 * (2 * p1[d] + (-p0[d] + p2[d]) * t + (2 * p0[d] - 5 * p1[d] + 4 * p2[d] - p3[d]) * t2 + (-p0[d] + 3 * p1[d] - 3 * p2[d] + p3[d]) * t3))); } } o.push(P[P.length - 1]); return o; };
+const JTM = mk({ smooth: false, ox: 0, oy: 0, s: 50.6, outline: [
+  ...crOpen([[500, 45], [750, 45], [750, 725], [600, 740], [572, 765], [560, 810], [520, 850], [420, 865], [320, 855], [250, 820], [205, 806]]),
+  [200, 800], [46, 800], [46, 650], [172, 650], [172, 620], [46, 620], [46, 470], [172, 470], [172, 440], [46, 440], [46, 290], [300, 290],
+  ...crOpen([[330, 360], [395, 310], [430, 250], [455, 170], [462, 90], [500, 45]]).slice(0, -1)],
   holes: [[380, 240, 40], [400, 470, 55], [560, 465, 50], [295, 635, 50], [490, 710, 50]].map(([a, b, r]) => ({ k: "tree", c: [a, b], r })) });
 const OPEN = {
   tz: { ...TERRACE, base: { right: 0, left: 200, top: 605, bottom: 440 }, clear: { x0: 960, x1: 2350, y0: 620, y1: 1620 } },
