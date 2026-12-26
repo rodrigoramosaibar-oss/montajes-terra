@@ -4,9 +4,9 @@ const SEG = { 3: [0, 808], 2: [808, 1652], 1: [1652, 2450] };
 const ROOMS = {
   "1": "Terra 1", "2": "Terra 2", "3": "Terra 3",
   "12": "Terra 1 + 2", "23": "Terra 2 + 3", "123": "Terra 1 + 2 + 3",
-  s1: "Studio 1", s2: "Studio 2", s3: "Studio 3", tz: "Terraza",
+  s1: "Studio 1", s2: "Studio 2", s3: "Studio 3", tz: "Terraza Mice",
   jr: "Jara (restaurante)", jt: "Jara Terrace", az: "Azul Lounge", esc: "Escondido Rooftop", pi: "Piscina",
-  lv: "Living", lb: "Library", l1: "Lounge Bar 1", l2: "Lounge Bar 2", at: "Terraza de Azul", pc: "Patio interior", pn: "Paseo norte de la piscina", gs: "Galería superior de Terra", gi: "Galería inferior de Terra"
+  lv: "Living", lb: "Library", l1: "Lounge Bar 1", l2: "Lounge Bar 2", at: "Terraza de Azul", pc: "Patio interior", pn: "Pasillo Azul-Terraza Mice", gs: "Foyer Raquet", gi: "Foyer Pool"
 };
 /* Terraza contigua a Terra 3 (su pared derecha). cm, estimados a escala sobre el plano del hotel (±1 m). */
 const TERRACE = { x: 2350, y: 2070, fixed: [
@@ -176,15 +176,18 @@ const AZ_SHORT = { l1: "Lounge Bar 1", az: "Azul Lounge", l2: "Lounge Bar 2", at
 const FLOOR_KIND = { s1: "carpet", s2: "carpet", s3: "carpet", esc: "check", pi: "stone", pn: "stone", gs: "stone", gi: "stone", jr: "zellige", jt: "stone", az: "zellige", l1: "zellige", l2: "zellige", at: "stone", lv: "terrazzo", lb: "terrazzo", pc: "stone", tz: "stone", terra: "carpet" };
 const sh2 = (pts, dx, dy) => pts.map(([a, b]) => [a + dx, b + dy]);
 function combineOpen(pieces, label) {
-  const outlines = pieces.map(p => sh2(p.outline, p.dx, p.dy));
+  const parts = pieces.flatMap(p => (p.outlines || [p.outline]).map((o, i) => ({ o, f: (p.floors || [])[i] || p.floor, dx: p.dx, dy: p.dy })));
+  const mnx = Math.min(0, ...parts.map(q => Math.min(...q.o.map(p => p[0] + q.dx)))), mny = Math.min(0, ...parts.map(q => Math.min(...q.o.map(p => p[1] + q.dy))));
+  pieces = pieces.map(p => ({ ...p, dx: p.dx - mnx, dy: p.dy - mny }));
+  const outlines = parts.map(q => sh2(q.o, q.dx - mnx, q.dy - mny)), floors = parts.map(q => q.f);
   const holes = pieces.flatMap(p => p.holes.map(h => ({ ...h, pts: sh2(h.pts, p.dx, p.dy) })));
   const items = pieces.flatMap(p => p.items.map(i => ({ ...i, x0: i.x0 + p.dx, x1: i.x1 + p.dx, y0: i.y0 + p.dy, y1: i.y1 + p.dy })));
   const all = outlines.flat(), x = Math.max(...all.map(p => p[0])), y = Math.max(...all.map(p => p[1]));
   const fixed = fromMask(x, y, (px, py) => outlines.some(o => inPoly(px, py, o)) && !holes.some(h => inPoly(px, py, h.pts)), items);
   const no = ["imperial", "teatro", "escuela", "u"].filter(k => pieces.every(p => (p.no || []).includes(k)));
-  return { x, y, fixed, no, base: NO_BASE, clear: whole(x, y), draw: { outline: outlines[0], outlines, floors: pieces.map(p => p.floor), holes, items, label, smooth: false } };
+  return { x, y, fixed, no, base: NO_BASE, clear: whole(x, y), draw: { outline: outlines[0], outlines, floors, holes, items, label, smooth: false } };
 }
-const pieceOf = id => { const T = OPEN[id]; return { outline: T.draw.outline, holes: T.draw.holes, items: T.draw.items, no: T.no, floor: FLOOR_KIND[id] }; };
+const pieceOf = id => { const T = OPEN[id]; return { outline: T.draw.outline, outlines: T.draw.outlines, floors: T.draw.floors, holes: T.draw.holes, items: T.draw.items, no: T.no, floor: FLOOR_KIND[id] }; };
 /* Jara Terrace, rehecha del recorte del plano original (3x, 47,4 px/m): terraza pegada a la fachada de Jara, limitada por el borde curvo (jardinera),
    con 5 palmeras existentes (EX), y 3 plataformas rectangulares a la izquierda de la línea discontinua roja. Las plataformas son piezas separadas (entre ambas hay jardín). */
 {
@@ -202,13 +205,26 @@ function ensureRoom(room) {
   if (room in OPEN || room in STUDIOS || isTerra(room) || ROOMS[room] !== undefined && !String(room).includes("+")) return true;
   if (typeof room !== "string" || !room.includes("+")) return false;
   const parts = room.split("+");
-  if (parts.includes("tz")) {
-    const t = parts.filter(p => p !== "tz").join(""); if (!isTerra(t) || !t.includes("3") || parts.length !== 2) return false;
-    const xs = t.split("").map(c => SEG[c]), x0 = Math.min(...xs.map(a => a[0])), x1 = Math.max(...xs.map(a => a[1])), w = x1 - x0, TX = TERRACE.x, DY = 458;
-    const walls = [[605, 830], [1080, 1310], [1550, 1820]].map(([a, b]) => ({ k: "block", name: "", x0: TX - 10, x1: TX + 10, y0: a, y1: b }));
-    const tz = { outline: rectPx(0, 0, TX, TERRACE.y), holes: [], items: TERRACE.fixed.map(o => ({ ...o })), floor: "stone", dx: 0, dy: 0 };
-    const terra = { outline: rectPx(0, 0, w, 1520), holes: [], items: walls.map(o => ({ ...o, x0: o.x0 - TX, x1: o.x1 - TX, y0: o.y0 - DY, y1: o.y1 - DY })), floor: "carpet", dx: TX, dy: DY };
-    OPEN[room] = combineOpen([tz, terra], "Terra + Terraza"); ROOMS[room] = ROOMS[t] + " + Terraza"; return true;
+  if (parts.length === 2 && parts.includes("jr") && parts.includes("jt")) {
+    OPEN[room] = combineOpen([{ ...pieceOf("jt"), dx: 0, dy: 0 }, { ...pieceOf("jr"), dx: OPEN.jt.x, dy: 0 }], "Jara + Jara Terrace");
+    ROOMS[room] = "Jara + Jara Terrace"; return true;
+  }
+  const EXTRA = ["tz", "gs", "gi", "pn"], terraP = parts.filter(p => /^[123]+$/.test(p));
+  if (parts.length >= 2 && new Set(parts).size === parts.length && terraP.length <= 1 && parts.every(p => terraP.includes(p) || EXTRA.includes(p))) {
+    const t = terraP[0] || "", has = k => parts.includes(k);
+    if (t && (t.split("").some((c, i, a2) => a2.indexOf(c) !== i) || (t.includes("1") && t.includes("3") && !t.includes("2")))) return false;
+    const TX = TERRACE.x, DY = 458, ps = [];
+    if (has("tz")) ps.push({ outline: rectPx(0, 0, TX, TERRACE.y), holes: [], items: TERRACE.fixed.map(o => ({ ...o })), floor: "stone", dx: -TX, dy: -DY });
+    if (t) {
+      const xs = t.split("").map(c => SEG[c]), x0 = Math.min(...xs.map(a2 => a2[0])), x1 = Math.max(...xs.map(a2 => a2[1]));
+      const walls = has("tz") && t.includes("3") ? [[605, 830], [1080, 1310], [1550, 1820]].map(([a2, b2]) => ({ k: "block", name: "", x0: -10, x1: 10, y0: a2 - DY, y1: b2 - DY })) : [];
+      ps.push({ outline: rectPx(0, 0, x1 - x0, H), holes: [], items: walls, floor: "carpet", dx: x0, dy: 0 });
+    }
+    if (has("gs")) ps.push({ ...pieceOf("gs"), dx: 0, dy: -OPEN.gs.y });
+    if (has("gi")) ps.push({ ...pieceOf("gi"), dx: 0, dy: H });
+    if (has("pn")) ps.push({ ...pieceOf("pn"), dx: -TX + 55, dy: H + OPEN.gi.y });
+    OPEN[room] = combineOpen(ps, "Combinación");
+    ROOMS[room] = [t && ROOMS[t], has("tz") && ROOMS.tz, has("gs") && ROOMS.gs, has("gi") && ROOMS.gi, has("pn") && ROOMS.pn].filter(Boolean).join(" + "); return true;
   }
   if (!parts.every(p => AZ_ORDER.includes(p)) || new Set(parts).size !== parts.length || parts.length < 2) return false;
   const ids = AZ_ORDER.filter(p => parts.includes(p)), mx = Math.min(...ids.map(i => P2POS[i][0])), my = Math.min(...ids.map(i => P2POS[i][1]));

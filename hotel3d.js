@@ -26,7 +26,7 @@ const SPACES = [
   { id: "s3", name: "Studio 3", group: "Salones", color: C.salon, room: "s3", parts: [{ poly: rc(671, 226, 699, 262), elev: 4.4, h: 3.3 }], area: "≈ 50 m²", alt: "hasta 3,3 m" },
   { id: "s1", name: "Studio 1", group: "Salones", color: C.salon, room: "s1", parts: [{ poly: rc(716, 284, 752, 304), elev: 4.4, h: 2.25 }], area: "≈ 38 m²", alt: "2,25 m" },
   { id: "s2", name: "Studio 2", group: "Salones", color: C.salon, room: "s2", parts: [{ poly: rc(716, 304, 752, 322), elev: 4.4, h: 2.25 }], area: "≈ 26 m²", alt: "2,25 m" },
-  { id: "tz", name: "Terraza Terra", group: "Exteriores", color: C.ext, room: "tz", parts: [{ poly: rc(477, 194, 549, 257), elev: 0, h: .35 }], area: "≈ 485 m² (lo fijo incluido)", alt: "al aire libre" },
+  { id: "tz", name: "Terraza Mice", group: "Exteriores", color: C.ext, room: "tz", parts: [{ poly: rc(477, 194, 549, 257), elev: 0, h: .35 }], area: "≈ 485 m² (lo fijo incluido)", alt: "al aire libre" },
   { id: "pool", name: "Piscina", group: "Exteriores", color: C.agua, room: "pi", parts: [{ poly: rc(497, 306, 606, 332), elev: 0, h: .2 }], area: "≈ 350 m² útiles alrededor", alt: "al aire libre", note: "Montajes alrededor de la piscina (el vaso no es montable)." },
   { id: "garden", name: "Jardines", group: "Exteriores", color: C.ext, room: null, parts: [{ poly: MAP.garden, elev: 0, h: .08 }], area: "≈ 5.000 m² de exteriores", alt: "—", note: "Sin medidas de montaje todavía.", ghost: true },
   { id: "jara", name: "Jara", group: "Restaurantes y bares", color: C.rest, room: "jr", parts: [{ poly: rc(565, 371, 663, 434), elev: 0, h: 4.5 }], area: "≈ 510 m² útiles", alt: "interior" },
@@ -38,9 +38,9 @@ const SPACES = [
   { id: "lv", name: "Living", group: "Lobby y patios", color: C.rest, room: "lv", parts: [{ poly: NP(705, 280, 803, 332), elev: 0, h: 4 }], area: "≈ 56 m² útiles", alt: "interior" },
   { id: "lb", name: "Library", group: "Lobby y patios", color: C.rest, room: "lb", parts: [{ poly: NP(705, 493, 810, 545), elev: 0, h: 4 }], area: "≈ 53 m² útiles", alt: "interior" },
   { id: "pc", name: "Patio interior", group: "Lobby y patios", color: C.ext, room: "pc", parts: [{ poly: NP(694, 337, 838, 491), elev: 0, h: .3 }], area: "≈ 210 m² útiles", alt: "al aire libre" },
-  { id: "pn", name: "Paseo norte piscina", group: "Exteriores", color: C.ext, room: "pn", parts: [{ poly: P2(965, 367, 1545, 492), elev: 0, h: .25 }], area: "≈ 350 m² útiles", alt: "al aire libre", extra: "Coffee break y cóctel" },
-  { id: "gs", name: "Galería norte de Terra", group: "Exteriores", color: C.ext, room: "gs", parts: [{ poly: NP(346, 78, 572, 114), elev: 0, h: .25 }], area: "≈ 100 m² útiles", alt: "cubierta", extra: "Coffee break y recepción" },
-  { id: "gi", name: "Galería sur de Terra", group: "Exteriores", color: C.ext, room: "gi", parts: [{ poly: NP(346, 250, 572, 282), elev: 0, h: .25 }], area: "≈ 90 m² útiles", alt: "cubierta", extra: "Coffee break y cóctel" },
+  { id: "pn", name: "Pasillo Azul-Terraza Mice", group: "Exteriores", color: C.ext, room: "pn", parts: [{ poly: P2(965, 367, 1545, 492), elev: 0, h: .25 }], area: "≈ 350 m² útiles", alt: "al aire libre", extra: "Coffee break y cóctel" },
+  { id: "gs", name: "Foyer Raquet", group: "Exteriores", color: C.ext, room: "gs", parts: [{ poly: NP(346, 78, 572, 114), elev: 0, h: .25 }], area: "≈ 100 m² útiles", alt: "cubierta", extra: "Coffee break y recepción" },
+  { id: "gi", name: "Foyer Pool", group: "Exteriores", color: C.ext, room: "gi", parts: [{ poly: NP(346, 250, 572, 282), elev: 0, h: .25 }], area: "≈ 90 m² útiles", alt: "cubierta", extra: "Coffee break y cóctel" },
   { id: "costa", name: "Pool Bar Costa Club", group: "Restaurantes y bares", color: C.rest, room: null, parts: [{ poly: rc(490, 251, 528, 300), elev: 0, h: 3.6 }], area: "≈ 200 m² (huella en el plano)", alt: "pendiente", note: "Faltan las medidas para poder montarlo." },
   { id: "esc", name: "Escondido Rooftop", group: "Restaurantes y bares", color: C.pink, room: "esc", parts: ESC.map((r, i) => ({ poly: rc(...r), elev: ESC_ELEV + i * .35, h: .35 })), area: "≈ 450 m² en 5 plataformas", alt: "planta 4 de Mediterráneo", extra: "Plano: 116 pax lounge · 128–164 pax ceremonia", note: "Montaje por plataformas pendiente (plantas 1 a 5 y capacidades ya recibidas)." }
 ];

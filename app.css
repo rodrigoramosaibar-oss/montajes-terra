@@ -218,3 +218,5 @@ dialog img{width:100%;display:block;border:1px solid var(--line);border-radius:8
 .hnote{font-size:12px}
 .spacecard h3,.hlist h2{font-weight:400}
 .hlist h2{text-transform:uppercase;letter-spacing:.14em;font-size:12px;color:var(--soft)}
+
+.panel h2.sub{margin-top:18px}

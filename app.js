@@ -146,7 +146,7 @@ function terraceLayer() {
   g += `<path d="M0 0H${x}V${y}H0Z" fill="none" stroke="#14302a" stroke-width="12"/>`;
   g += `<path d="M${x} 360V605M${x} 830V1080M${x} 1310V1550M${x} 1820V2030" stroke="#b9863f" stroke-width="30"/>`;
   g += txt(x + 70, y / 2, "Fachada Terra 3", 52, "#73827c", `transform="rotate(90 ${x + 70} ${y / 2})"`);
-  return g + txt(x / 2, -70, `Terraza   ≈ ${metres(x)} × ${metres(y)} m`, 64, "#14302a", 'font-weight="800"');
+  return g + txt(x / 2, -70, `Terraza Mice   ≈ ${metres(x)} × ${metres(y)} m`, 64, "#14302a", 'font-weight="800"');
 }
 const OPEN_NOTE = {
   lv: "Sala de estar junto a recepción (≈ 10,7 × 5,1 m del plano). El mobiliario actual es del hotel: hay que retirarlo para montar. Validar en sala.",
@@ -155,9 +155,9 @@ const OPEN_NOTE = {
   l2: "Lounge Bar 2, pequeño, entre Azul y el acceso a escaleras. Medidas del plano (±1 m).",
   at: "Terraza de Azul, entre el cóctel bar y la piscina; las cinco pantallas del borde están leídas del plano. Exterior: plan de lluvia por confirmar.",
   pc: "Patio interior con su piscina pequeña y la galería que lo rodea (se supone abierta). Medidas del plano (±1 m).",
-  gs: "Galería cubierta al norte de las tres salas Terra (≈ 25 × 4 m). Coffee break o recepción previa a los eventos. Medidas del plano (±1 m).",
-  gi: "Galería al sur de las tres salas Terra, junto al paseo de la piscina (≈ 25 × 3,5 m). Coffee break o cóctel de apoyo. Medidas del plano (±1 m).",
-  pn: "Paseo ancho al norte de la piscina, entre el Costa Club y la terraza de Terra, con un parterre. Ideal para coffee break o cóctel. Medidas del plano (±1 m): confirmar los límites con Rodrigo.",
+  gs: "Foyer Raquet: galería cubierta al norte de las tres salas Terra (≈ 25 × 4 m). Coffee break o recepción previa a los eventos. Medidas del plano (±1 m).",
+  gi: "Foyer Pool: galería al sur de las tres salas Terra, junto al paseo de la piscina (≈ 25 × 3,5 m). Coffee break o cóctel de apoyo. Medidas del plano (±1 m).",
+  pn: "Pasillo Azul-Terraza Mice: paseo ancho al norte de la piscina, entre el Costa Club y la Terraza Mice, con un parterre. Ideal para coffee break o cóctel. Medidas del plano (±1 m): confirmar los límites con Rodrigo.",
   jt: "Borde curvo de la jardinera y cinco árboles tomados del plano de la terraza (±1 m). Validar en sala.",
   jr: "Columnas, tabiques de servicio y estaciones de buffet fijos, leídos del plano (±1 m, sin cotas). Las bancadas no se cuentan: se retiran. Validar en sala.",
   az: "Barra isla, escaleras, columnas y asiento fijo leídos del plano de distribución (±1 m). Los dos lounges y la terraza de Azul son espacios aparte. Validar en sala.",
@@ -196,7 +196,7 @@ function shapedLayer(room) {
     if (lbl && Math.min(w, hh) > 110) g += txt((o.x0 + o.x1) / 2, (o.y0 + o.y1) / 2, lbl, 30, "#4a3f22", 'font-weight="700"');
   }
   g += OL.map(o => `<path d="${smooth ? smoothPath(o) : polyPath(o)}" fill="none" stroke="#14302a" stroke-width="12" stroke-linejoin="round"/>`).join("");
-  return g + txt(x / 2, -60, `${ROOMS[room]}   ≈ ${metres(x)} × ${metres(y)} m   ·   ${Math.round(netArea(room))} m² útiles`, Math.max(34, x / 48), "#14302a", 'font-weight="800"');
+  return g + txt(x / 2, -60, `${ROOMS[room]}   ≈ ${metres(x)} × ${metres(y)} m   ·   ${Math.round(netArea(room))} m² útiles`, Math.max(34, x / Math.max(48, ROOMS[room].length * 1.15)), "#14302a", 'font-weight="800"');
 }
 function openLayer(room) {
   const T = OPEN[room], x = T.x, y = T.y;
@@ -213,7 +213,7 @@ function openLayer(room) {
   const big = T.fixed.filter(o => o.k === "pool").sort((p, q) => (q.x1 - q.x0) * (q.y1 - q.y0) - (p.x1 - p.x0) * (p.y1 - p.y0))[0];
   if (big) g += txt((big.x0 + big.x1) / 2, (big.y0 + big.y1) / 2, "Vaso de la piscina (no montable)", 44, "#1d5d80", 'font-weight="700"');
   g += `<rect width="${x}" height="${y}" fill="none" stroke="#14302a" stroke-width="10"/>`;
-  return g + txt(x / 2, -60, `${ROOMS[room]}   ≈ ${metres(x)} × ${metres(y)} m   ·   ${Math.round(netArea(room))} m² útiles`, Math.max(34, x / 55), "#14302a", 'font-weight="800"');
+  return g + txt(x / 2, -60, `${ROOMS[room]}   ≈ ${metres(x)} × ${metres(y)} m   ·   ${Math.round(netArea(room))} m² útiles`, Math.max(34, x / Math.max(55, ROOMS[room].length * 1.3)), "#14302a", 'font-weight="800"');
 }
 function roomLayer(room) {
   const inRoom = k => room.includes(k);
@@ -414,7 +414,7 @@ function refresh0() {
   if (!S.manual && ["teatro", "escuela"].includes(S.setup) && placed > S.pax) notes.push(`Se montan ${placed} para que los dos lados del pasillo queden iguales.`);
   chk.msgs.forEach(t => notes.push(t));
   if (chk.flags.includes(2)) level = 2; else if (chk.flags.includes(1)) level = Math.max(level, 1);
-  if (isOpen(S.room)) notes.push(isTerrace(S.room) ? "Exterior: medidas estimadas (±1 m). Necesita plan de lluvia y confirmar aforo y horario de música." : S.room.includes("+tz") ? "Terra + Terraza: se calcula como espacio abierto continuo (las puertas de la fachada comunican las salas con la terraza; el resto es pared). No aplica los límites de la casa de 80/160/250 pax por sala, el escenario de Terra 1 no se dibuja y falta plan de lluvia y horario de música: validar en sala." : S.room.includes("+") ? "Combinación de espacios unidos por su posición real en el plano (±1 m). Lo que queda entre piezas se marca como no montable. Hay que confirmar en sala qué paredes y puertas se abren, qué mobiliario se retira y el aforo de licencia." : OPEN_NOTE[S.room]);
+  if (isOpen(S.room)) notes.push(isTerrace(S.room) ? "Exterior: medidas estimadas (±1 m). Necesita plan de lluvia y confirmar aforo y horario de música." : (/^[123]+\+/.test(S.room) || S.room.includes("+tz") || S.room.includes("+gs") || S.room.includes("+gi") || S.room.includes("+pn")) ? "Terra + zonas anexas (Terraza Mice, Foyers, Pasillo): se calcula como espacio abierto continuo, colocado según el plano (±1 m). Con la Terraza, las puertas de la fachada comunican las salas con ella; el resto es pared. No aplica los límites de la casa de 80/160/250 pax por sala, el escenario de Terra 1 no se dibuja y falta plan de lluvia y horario de música: validar en sala." : S.room.includes("+") ? "Combinación de espacios unidos por su posición real en el plano (±1 m). Lo que queda entre piezas se marca como no montable. Hay que confirmar en sala qué paredes y puertas se abren, qué mobiliario se retira y el aforo de licencia." : OPEN_NOTE[S.room]);
   if (isStudio(S.room)) notes.push("Medidas del Studio estimadas sobre plano (±30 cm): confirmar antes de vender al límite.");
   for (const [k, label, w, d] of [["stage", "El escenario", S.stageW, S.stageD], ["dance", "La pista", S.danceW, S.danceD]]) {
     const f = frame(S.room, S.front);
@@ -507,40 +507,44 @@ function place(it) {
 
 /* ---------- controles ---------- */
 /* selección combinable: Terra (1, 2, 3) + Terraza, y el grupo Azul / lounges / lobby */
+const TX4 = ["tz", "gs", "gi", "pn"];
 const parseSel = room => {
   const parts = room.split("+");
-  if (parts.includes("tz") && parts.length === 2) return { t: parts[0], tz: true, az: [] };
-  if (isTerra(room)) return { t: room, tz: false, az: [] };
-  if (room === "tz") return { t: "", tz: true, az: [] };
-  if (parts.every(p => AZ_ORDER.includes(p))) return { t: "", tz: false, az: parts };
-  return { t: "", tz: false, az: [], other: room };
+  if (parts.every(p => /^[123]+$/.test(p) || TX4.includes(p)) && parts.filter(p => /^[123]+$/.test(p)).length <= 1) {
+    const t = parts.find(p => /^[123]+$/.test(p)) || "", ex = parts.filter(p => TX4.includes(p));
+    return { fam: "t", t, ex, tz: ex.includes("tz"), az: [], j: [] };
+  }
+  if (parts.every(p => AZ_ORDER.includes(p))) return { fam: "az", t: "", ex: [], tz: false, az: parts, j: [] };
+  if (parts.every(p => p === "jr" || p === "jt")) return { fam: "j", t: "", ex: [], tz: false, az: [], j: parts };
+  return { fam: "", t: "", ex: [], tz: false, az: [], j: [], other: room };
 };
-const inSel = k => { const p = parseSel(S.room); return p.other ? p.other === k : k === "tz" ? p.tz : AZ_ORDER.includes(k) ? p.az.includes(k) : p.t.includes(k); };
-const joinTerra = (t, tz) => { t = [...new Set(t.split(""))].sort().join(""); if (t === "13") t = "123"; return t ? (tz && t.includes("3") ? t + "+tz" : t) : tz ? "tz" : ""; };
+const inSel = k => { const p = parseSel(S.room); return p.other ? p.other === k : p.ex.includes(k) || p.az.includes(k) || p.j.includes(k) || (/^[123]$/.test(k) && p.t.includes(k)); };
+const keyOf = (t, ex) => { t = [...new Set(t.split(""))].sort().join(""); if (t === "13") t = "123"; return [t, ...TX4.filter(k => ex.includes(k))].filter(Boolean).join("+"); };
 const go = r => { if (r) { goRoom(r); drawOpts(); refresh(); } };
 for (const k of ["3", "2", "1"]) {
   const b = document.createElement("button"); b.dataset.k = k;
   b.innerHTML = `Terra ${k}<small>${{ 1: 121, 2: 128, 3: 123 }[k]} m²</small>`;
   b.onclick = () => {
     const p = parseSel(S.room);
-    if (!p.t) return go(k + (p.tz && k === "3" ? "+tz" : ""));
+    if (p.fam !== "t") return go(k);
     const set = new Set(p.t.split("")); if (set.has(k)) set.delete(k); else set.add(k);
-    go(joinTerra([...set].join(""), p.tz));
+    go(keyOf([...set].join(""), p.ex) || k);
   };
   $("rooms").appendChild(b);
 }
-{
-  const b = document.createElement("button"); b.dataset.k = "tz";
-  b.innerHTML = `Terraza<small>≈ ${Math.round(netArea("tz"))} m² útiles</small>`;
-  b.title = "Se une a Terra 3: elige Terra 3 (o 2+3, 1+2+3) y pulsa Terraza para combinarlas";
+for (const k of TX4) {
+  const b = document.createElement("button"); b.dataset.k = k;
+  b.innerHTML = `${ROOMS[k]}<small>≈ ${Math.round(netArea(k))} m² útiles</small>`;
+  b.title = "Se combina con los Terras y con el resto de zonas de este grupo: pulsa varias para unirlas";
   b.onclick = () => {
     const p = parseSel(S.room);
-    if (p.t.includes("3")) return go(joinTerra(p.t, !p.tz));
-    go("tz");
+    if (p.fam !== "t") return go(k);
+    const ex = new Set(p.ex); if (ex.has(k)) ex.delete(k); else ex.add(k);
+    go(keyOf(p.t, [...ex]) || k);
   };
   $("terrace").appendChild(b);
 }
-const VENUES = [["Restaurantes", ["jr", "jt", "esc"]], ["Azul, lounges y lobby (combinables)", ["az", "l1", "l2", "at", "lv", "lb", "pc"]], ["Piscina y paseos", ["pi", "pn", "gs", "gi"]]];
+const VENUES = [["Restaurantes", ["jr", "jt", "esc"]], ["Azul, lounges y lobby (combinables)", ["az", "l1", "l2", "at", "lv", "lb", "pc"]], ["Piscina", ["pi"]]];
 for (const [title, keys] of VENUES) {
   const h = document.createElement("h3"); h.className = "grp"; h.textContent = title; $("venues").appendChild(h);
   const box = document.createElement("div"); box.className = "rooms studios"; $("venues").appendChild(box);
@@ -548,8 +552,13 @@ for (const [title, keys] of VENUES) {
     const b = document.createElement("button"); b.dataset.k = k;
     b.innerHTML = `${(AZ_SHORT[k] || ROOMS[k]).replace(" (restaurante)", "")}<small>≈ ${Math.round(netArea(k))} m² útiles</small>`;
     b.onclick = () => {
-      if (!AZ_ORDER.includes(k)) return go(k);
       const p = parseSel(S.room);
+      if (k === "jr" || k === "jt") {
+        if (p.fam !== "j") return go(k);
+        const set = new Set(p.j); if (set.has(k)) set.delete(k); else set.add(k);
+        return go(set.size === 2 ? "jr+jt" : set.size ? [...set][0] : k);
+      }
+      if (!AZ_ORDER.includes(k)) return go(k);
       if (!p.az.length) return go(k);
       const set = new Set(p.az); if (set.has(k)) set.delete(k); else set.add(k);
       go(set.size ? (set.size === 1 ? [...set][0] : comboKey([...set])) : k);
