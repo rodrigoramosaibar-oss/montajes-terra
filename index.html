@@ -6,23 +6,42 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Montajes Terra</title>
 <meta name="claude:search" content="Planificador de montajes para las salas de reunión Terra. Se elige sala, tipo de montaje y comensales, y dibuja un plano a escala con aforo óptimo y máximo, mobiliario necesario, mesas arrastrables y exportación a imagen.">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;600;700;800&display=swap">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Schibsted+Grotesk:wght@400;500;600;700;800&display=swap">
+<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
 <link rel="stylesheet" href="app.css">
 </head>
 <body>
 <header class="top">
   <div class="brand">
-    <svg viewBox="0 0 40 28" aria-hidden="true"><rect x="1" y="5" width="11" height="18"/><rect x="14" y="5" width="11" height="18"/><rect x="27" y="5" width="12" height="18"/></svg>
-    <div><h1>Montajes Terra</h1><p>Kimpton Los Monteros Marbella</p><p style="color:#e3c58f;font-weight:700">Uso interno. Aforos pendientes de validar</p></div>
+    <svg viewBox="0 0 36 30" aria-hidden="true"><path d="M3 28V13a7.5 7.5 0 0 1 15 0v15M18 28V13a7.5 7.5 0 0 1 15 0v15" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    <div><h1>Montajes</h1><p>Kimpton Los Monteros · uso interno</p></div>
   </div>
-  <nav class="tabs" role="tablist">
-    <button id="tabPlan" role="tab" aria-selected="true">Plano</button>
-    <button id="tabCap" role="tab" aria-selected="false">Tabla de aforos</button>
+  <nav class="tabs" role="tablist" aria-label="Vistas">
+    <button id="tabHotel" role="tab" aria-selected="true">Hotel</button>
+    <button id="tabPlan" role="tab" aria-selected="false">Sala</button>
+    <button id="tabCap" role="tab" aria-selected="false">Aforos</button>
   </nav>
-  <button id="export" class="btn primary">Exportar imagen</button>
+  <button id="export" class="btn primary" hidden>Exportar imagen</button>
 </header>
 
-<main id="viewPlan">
+<main id="viewHotel">
+  <div class="hstage"><canvas id="hotelCanvas" aria-label="Maqueta 3D del hotel"></canvas>
+    <div class="hbar">
+      <button id="hAerial" class="chip">Vista aérea</button>
+      <button id="hTop" class="chip">Planta</button>
+    </div>
+    <p id="hHint" class="hhint">Arrastra para girar · rueda para acercar · pulsa un espacio para verlo</p>
+    <div id="spaceCard" class="spacecard" hidden></div>
+    <p id="hLoad" class="hload">Cargando maqueta…</p>
+  </div>
+  <aside class="hlist" aria-label="Espacios del hotel"><div id="spaceList"></div>
+    <p class="hnote">Maqueta a escala aproximada, levantada desde el plano general y las fotos del hotel. Las alturas y la posición de Studios, Jara, Azul y Escondido son estimadas.</p>
+  </aside>
+</main>
+
+
+<main id="viewPlan" hidden>
   <aside class="panel">
     <section>
       <h2>Sala</h2>
@@ -70,6 +89,7 @@
     <div id="status" class="status" role="status"></div>
     <div class="stage">
       <div class="tools">
+        <div class="seg" role="group" aria-label="Tipo de vista"><button id="m2d" aria-pressed="true">Plano</button><button id="m3d" aria-pressed="false">Vista 3D</button></div>
         <label for="add">Añadir</label>
         <select id="add">
           <option value="">Elegir mueble…</option>
@@ -108,6 +128,7 @@
         <button id="auto" class="btn" hidden>Volver al reparto automático</button>
       </div>
       <div class="canvas"><svg id="plan" role="img" aria-label="Plano del montaje"></svg></div>
+      <div id="room3d" class="room3d" hidden><canvas id="roomCanvas" aria-label="Sala en 3D"></canvas><div class="hbar"><button id="rPersp" class="chip">Perspectiva</button><button id="rTop" class="chip">Cenital</button><button id="rEye" class="chip">Altura de ojos</button></div></div>
       <div class="legend">
         <span><i style="background:#6f8a4a"></i>Silla verde</span>
         <span><i class="w"></i>Silla blanca</span>
@@ -137,5 +158,6 @@
 
 <script src="engine.js"></script>
 <script src="app.js"></script>
+<script type="module" src="hotel3d.js"></script>
 </body>
 </html>

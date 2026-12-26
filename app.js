@@ -278,7 +278,8 @@ function drawPlan() {
   $("plan").innerHTML = planSVG(flags, selected);
 }
 
-function refresh() {
+function refresh() { refresh0(); if (window.App && App.onRefresh) App.onRefresh(); }
+function refresh0() {
   const cap = capacity(cfg()), c = count(items, S.chair), chk = checks();
   const headPax = items.filter(i => i.head).reduce((s, i) => s + i.seats.length, 0);
   const placed = S.setup === "coctel" ? S.pax : seated(items);
@@ -598,14 +599,44 @@ $("caps").onclick = e => {
   const b = e.target.closest("button"); if (!b) return;
   const room = b.dataset.r, setup = b.dataset.s, extras = { ...S.extras }, opt = capacity(cfgFor(room, setup)).opt; goRoom(room); tab(false); apply(() => { Object.assign(S, { blank: false, setup, extras, pax: opt }, PER[S.chair]); });
 };
-function tab(cap) {
-  $("viewPlan").hidden = cap; $("viewCap").hidden = !cap;
-  $("tabPlan").setAttribute("aria-selected", !cap); $("tabCap").setAttribute("aria-selected", cap);
-  $("export").hidden = cap;
-  if (cap) drawCaps();
+let view = "hotel", mode3d = false;
+function setView(v) {
+  view = v;
+  $("viewHotel").hidden = v !== "hotel"; $("viewPlan").hidden = v !== "plan"; $("viewCap").hidden = v !== "cap";
+  for (const [id, k] of [["tabHotel", "hotel"], ["tabPlan", "plan"], ["tabCap", "cap"]]) $(id).setAttribute("aria-selected", v === k);
+  $("export").hidden = v !== "plan";
+  if (v === "cap") drawCaps();
+  if (v === "plan") setMode(mode3d);
+  window.scrollTo(0, 0);
+  if (window.App && App.onView) App.onView(v);
 }
-$("tabPlan").onclick = () => tab(false);
-$("tabCap").onclick = () => tab(true);
+function setMode(m3) {
+  mode3d = m3;
+  $("m2d").setAttribute("aria-pressed", !m3); $("m3d").setAttribute("aria-pressed", m3);
+  document.querySelector(".canvas").hidden = m3; $("room3d").hidden = !m3;
+  if (window.App && App.onMode) App.onMode(m3);
+}
+const tab = cap => setView(cap ? "cap" : "plan");
+$("tabHotel").onclick = () => setView("hotel");
+$("tabPlan").onclick = () => setView("plan");
+$("tabCap").onclick = () => setView("cap");
+$("m2d").onclick = () => setMode(false);
+$("m3d").onclick = () => setMode(true);
+
+/* qué sillas son blancas: misma lógica que el plano 2D, para dibujarlas igual en 3D */
+function chairPlan() {
+  const green = { n: STOCK[S.chair] }, f = frame(S.room, S.front);
+  const far = it => { const o = f.pt(0, f.W / 2); return S.front === "right" || S.front === "left" ? Math.abs(it.x - o.x) : Math.abs(it.y - o.y); };
+  const pool = {};
+  items.map((it, i) => i).sort((a, b) => far(items[a]) - far(items[b])).forEach(i => { pool[i] = { n: green.n }; green.n -= items[i].seats.length; });
+  return items.map((it, i) => it.seats.map(() => (S.chair === "white" ? pool[i].n-- > 0 : pool[i].n-- <= 0)));
+}
+/* puente para los módulos 3D */
+window.App = {
+  get S() { return S; }, get items() { return items; }, get view() { return view; },
+  chairPlan, setView, setMode, goRoom: k => { goRoom(k); drawOpts(); refresh(); },
+  netArea, capacity, cfgFor, ROOMS, STUDIOS, TERRACE, STUDIO_PLAN, bounds, slant, isTerra, isStudio, isTerrace, SEG, H, DOORS
+};
 
 /* ---------- exportar (A4 apaisado) ---------- */
 function exportSVG() {
