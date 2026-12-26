@@ -4,18 +4,18 @@
 <meta charset="utf-8">
 <meta name="robots" content="noindex,nofollow">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Montajes Terra</title>
+<title>Los Monteros · Montajes de sala</title>
 <meta name="claude:search" content="Planificador de montajes para las salas de reunión Terra. Se elige sala, tipo de montaje y comensales, y dibuja un plano a escala con aforo óptimo y máximo, mobiliario necesario, mesas arrastrables y exportación a imagen.">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Schibsted+Grotesk:wght@400;500;600;700;800&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jost:wght@300;400;500;600&display=swap">
 <script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
 <link rel="stylesheet" href="app.css">
 </head>
 <body>
 <header class="top">
   <div class="brand">
-    <svg viewBox="0 0 36 30" aria-hidden="true"><path d="M3 28V13a7.5 7.5 0 0 1 15 0v15M18 28V13a7.5 7.5 0 0 1 15 0v15" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
-    <div><h1>Montajes</h1><p>Kimpton Los Monteros · uso interno</p></div>
+    <svg viewBox="0 0 44 36" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 34V19a8 8 0 0 1 16 0v15M19 34V19a8 8 0 0 1 16 0v15"/><path d="M11 19v15M27 19v15" opacity=".55"/><circle cx="35" cy="6" r="3.2"/></g></svg>
+    <div><h1><small>Montajes</small>Los Monteros<em>Marbella</em></h1></div>
   </div>
   <nav class="tabs" role="tablist" aria-label="Vistas">
     <button id="tabHotel" role="tab" aria-selected="true">Hotel</button>
@@ -23,6 +23,7 @@
     <button id="tabCap" role="tab" aria-selected="false">Aforos</button>
   </nav>
   <button id="export" class="btn primary" hidden>Exportar imagen</button>
+  <span class="tag">Montajes de sala</span>
 </header>
 
 <main id="viewHotel">
@@ -160,5 +161,6 @@
 <script src="engine.js"></script>
 <script src="app.js"></script>
 <script type="module" src="hotel3d.js"></script>
+<footer class="foot"><b>Kimpton Los Monteros Marbella</b><span>Herramienta interna de montajes · planos orientativos</span></footer>
 </body>
 </html>

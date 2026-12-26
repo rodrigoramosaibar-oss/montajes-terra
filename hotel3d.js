@@ -13,7 +13,7 @@ const std = (color, o = {}) => new THREE.MeshStandardMaterial({ color, roughness
 const K = 1 / 3.06;
 const rc = (x0, y0, x1, y1) => [[x0, y0], [x1, y0], [x1, y1], [x0, y1]];
 const P2 = (a, b, c, d) => rc(565 + (a - 1340) * .261, 371 + (b - 808) * .252, 565 + (c - 1340) * .261, 371 + (d - 808) * .252);   /* píxeles del plano P2 → puntos del Hotel Map */
-const C = { salon: 0x1f6f8b, rest: 0xc28a2c, ext: 0x5f9a6e, agua: 0x4fb0c8, pink: 0xc04a74 };
+const C = { salon: 0x7f9b7a, rest: 0xe0a526, ext: 0xb7c79e, agua: 0x6ec4d8, pink: 0x8c2f3a };
 // Plataformas de Escondido (planta 4 del edificio Mediterráneo, mitad oeste; barra y aseos al este, piscina al oeste). x en pt, aproximadas
 const ESC = [[390, 436, 414, 478], [362, 436, 390, 478], [340, 436, 362, 478], [320, 436, 340, 478], [305, 436, 320, 478]];
 const ESC_ELEV = 7.3;
@@ -64,7 +64,7 @@ function prism(pts, elev, h, mat, parent = scene) {                  // polígon
 }
 const massing = [];
 const ghost = std(0xf8fafb, { transparent: true, opacity: .42, roughness: 1, depthWrite: false });
-const ghostEdge = new THREE.LineBasicMaterial({ color: 0x0f2a3a, transparent: true, opacity: .3 });
+const ghostEdge = new THREE.LineBasicMaterial({ color: 0x141414, transparent: true, opacity: .3 });
 function building(pts, h) {
   const m = prism(pts, 0, h, ghost); massing.push(m);
   m.add(new THREE.LineSegments(new THREE.EdgesGeometry(m.geometry, 20), ghostEdge));
@@ -74,7 +74,7 @@ function building(pts, h) {
 const inPoly = (x, y, p) => { let c = false; for (let i = 0, j = p.length - 1; i < p.length; j = i++) if ((p[i][1] > y) !== (p[j][1] > y) && x < (p[j][0] - p[i][0]) * (y - p[i][1]) / (p[j][1] - p[i][1]) + p[i][0]) c = !c; return c; };
 
 // terreno
-const ground = new THREE.Mesh(new THREE.PlaneGeometry(1600, 1200), std(0xf6f4ee)); ground.rotation.x = -Math.PI / 2; ground.position.set(170, -.06, 108); scene.add(ground);
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(1600, 1200), std(0xf3efe6)); ground.rotation.x = -Math.PI / 2; ground.position.set(170, -.06, 108); scene.add(ground);
 const sea = new THREE.Mesh(new THREE.PlaneGeometry(1600, 500), std(0x9fd0e2, { roughness: .3 })); sea.rotation.x = -Math.PI / 2; sea.position.set(170, -.05, 470); scene.add(sea);
 prism(MAP.garden, 0, .03, std(0xd7e5d0));                              // jardín
 prism(rc(497, 290, 606, 345), 0, .05, std(0xe1d9c5));                  // solárium
@@ -108,7 +108,7 @@ for (const sp of SPACES) {
   sp.mat = mat;
   for (const pt of sp.parts) {
     const m = prism(pt.poly, pt.elev, pt.h, mat); m.userData.id = sp.id; pick.push(m);
-    if (!sp.ghost) m.add(new THREE.LineSegments(new THREE.EdgesGeometry(m.geometry, 20), new THREE.LineBasicMaterial({ color: 0x0f2a3a, transparent: true, opacity: .5 })));
+    if (!sp.ghost) m.add(new THREE.LineSegments(new THREE.EdgesGeometry(m.geometry, 20), new THREE.LineBasicMaterial({ color: 0x141414, transparent: true, opacity: .55 })));
   }
   if (sp.id === "esc") {                                                // base de azotea y piscina de la plataforma 4
     prism(MAP.miramar, ESC_ELEV - .1, .1, std(0xd8d1c0));
@@ -132,7 +132,7 @@ function hit(e) {
   ray.setFromCamera(mouse, camera); const h = ray.intersectObjects(pick, false)[0]; return h ? SPACES.find(s => s.id === h.object.userData.id) : null;
 }
 function paint() {
-  for (const sp of SPACES) { const m = sp.mat; m.emissive.setHex(sp === selected ? 0x2a5a70 : sp === hover ? 0x16384a : 0); m.emissiveIntensity = sp === selected ? .9 : .6; if (sp.id === "garden") m.opacity = sp === selected ? .35 : sp === hover ? .22 : .001; }
+  for (const sp of SPACES) { const m = sp.mat; m.emissive.setHex(sp === selected ? 0x7a5200 : sp === hover ? 0x3d2a00 : 0); m.emissiveIntensity = sp === selected ? .9 : .6; if (sp.id === "garden") m.opacity = sp === selected ? .35 : sp === hover ? .22 : .001; }
 }
 canvas.addEventListener("pointermove", e => { if (e.buttons) return; const h = hit(e); if (h !== hover) { hover = h; canvas.style.cursor = h ? "pointer" : "grab"; paint(); } });
 canvas.addEventListener("pointerdown", e => { down = [e.clientX, e.clientY]; });

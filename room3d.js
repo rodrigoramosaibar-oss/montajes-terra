@@ -7,8 +7,8 @@ const rad = d => d * Math.PI / 180;
 const std = (color, o = {}) => new THREE.MeshStandardMaterial({ color, roughness: .85, metalness: 0, ...o });
 const MAT = {
   water: new THREE.MeshStandardMaterial({ color: 0x9fdcf2, roughness: .15 }),
-  cloth: std(0xfbfaf6, { roughness: 1 }), chairG: std(0x6f8a4a), chairW: std(0xf2f2ee), backW: std(0x63706b), leg: std(0x2b3438, { metalness: .4, roughness: .5 }),
-  wall: std(0xffffff, { roughness: 1 }), glass: std(0x9fd0e2, { transparent: true, opacity: .38, roughness: .1 }), wood: std(0xb98f5b),
+  cloth: std(0xfbfaf6, { roughness: 1 }), chairG: std(0x8ea58a), chairW: std(0xf2f2ee), backW: std(0x63706b), leg: std(0x2c3234, { metalness: .4, roughness: .5 }),
+  wall: std(0xffffff, { roughness: 1 }), glass: std(0x9fd0e2, { transparent: true, opacity: .38, roughness: .1 }), wood: std(0xc79d68),
   dark: std(0x2c574b), stage: std(0x2e4a3a), buffet: std(0xd9c7a3), grey: std(0xcfd6d3), green: std(0x8fa97c), trunk: std(0x6b5a3e), door: std(0xc28a2c),
   screen: std(0xfdfdfd, { emissive: 0x9aa7ad, emissiveIntensity: .25 }), tv: std(0x10181b, { roughness: .3 }), parquet: std(0xb98f5b, { roughness: .5 })
 };
@@ -17,10 +17,16 @@ const G = (key, make) => { if (!geoCache.has(key)) { const g = make(); g.userDat
 const boxG = (w, h, d) => G(`b${w}/${h}/${d}`, () => new THREE.BoxGeometry(w, h, d));
 const cylG = (r, h, seg = 40) => G(`c${r}/${h}`, () => new THREE.CylinderGeometry(r, r, h, seg));
 
-function gridTexture() {
-  const c = document.createElement("canvas"); c.width = c.height = 128;
-  const x = c.getContext("2d"); x.fillStyle = "#ece9e1"; x.fillRect(0, 0, 128, 128);
-  x.strokeStyle = "#d3cfc3"; x.lineWidth = 3; x.strokeRect(0, 0, 128, 128);
+const FLOOR3 = { s1: "carpet", s2: "carpet", s3: "carpet", esc: "check", pi: "stone", pn: "stone", jr: "zellige", jt: "stone", az: "zellige", l1: "zellige", l2: "zellige", at: "stone", lv: "terrazzo", lb: "terrazzo", pc: "stone", ps: "stone" };
+function gridTexture(kind = "carpet") {
+  const c = document.createElement("canvas"); c.width = c.height = 256;
+  const x = c.getContext("2d"), R = (f, a, b, w, h) => { x.fillStyle = f; x.fillRect(a, b, w, h); }, L = (col, w) => { x.strokeStyle = col; x.lineWidth = w; x.strokeRect(0, 0, 256, 256); };
+  if (kind === "carpet") { R("#d3d8c6", 0, 0, 256, 256); L("#bfc7ae", 4); x.strokeStyle = "#c9d0b9"; x.lineWidth = 2; x.beginPath(); x.moveTo(128, 0); x.lineTo(128, 256); x.moveTo(0, 128); x.lineTo(256, 128); x.stroke(); }
+  else if (kind === "check") { R("#f4eee4", 0, 0, 256, 256); R("#e6c9b5", 0, 0, 128, 128); R("#e6c9b5", 128, 128, 128, 128); L("#ffffff55", 3); }
+  else if (kind === "stone") { R("#ece3d1", 0, 0, 256, 256); L("#d2c6ad", 5); }
+  else if (kind === "zellige") { R("#efe6d3", 0, 0, 256, 256); L("#d8caad", 4); x.save(); x.translate(128, 128); x.rotate(Math.PI / 4); R("#5f7d5a66", -18, -18, 36, 36); x.restore(); }
+  else if (kind === "terrazzo") { R("#efe8d9", 0, 0, 256, 256); for (let i = 0; i < 90; i++) { x.fillStyle = i % 3 ? "#b9a98a99" : "#7e8f7899"; x.beginPath(); x.arc((i * 97) % 256, (i * 53) % 256, 2 + (i % 4), 0, 7); x.fill(); } L("#d9cfb9", 3); }
+  else { R("#e4cfa9", 0, 0, 256, 256); x.strokeStyle = "#cfb78b"; x.lineWidth = 3; for (let i = 0; i < 256; i += 32) { x.beginPath(); x.moveTo(0, i); x.lineTo(256, i); x.stroke(); } }
   const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
 }
 
@@ -28,14 +34,15 @@ export function createRoom(canvas, holder) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-  const scene = new THREE.Scene(); scene.background = new THREE.Color(0xe6eef2);
+  const scene = new THREE.Scene(); scene.background = new THREE.Color(0xdfe9ee);
   const camera = new THREE.PerspectiveCamera(42, 1, .1, 400);
   const controls = new OrbitControls(camera, canvas);
   controls.enableDamping = true; controls.dampingFactor = .09; controls.maxPolarAngle = Math.PI / 2 - .02; controls.screenSpacePanning = false;
   scene.add(new THREE.HemisphereLight(0xffffff, 0xc4d0d6, 1.7));
   const sun = new THREE.DirectionalLight(0xffffff, 1.35); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -.0004; sun.shadow.normalBias = .03;
   scene.add(sun, sun.target);
-  const floorTex = gridTexture();
+  const texCache = {}; let floorKind = "carpet";
+  const floorTexFor = k => texCache[k] || (texCache[k] = gridTexture(k));
   const shell = new THREE.Group(), dyn = new THREE.Group(); scene.add(shell, dyn);
   let walls = [], info = null, lastRoom = null, active = false, raf = 0;
 
@@ -71,7 +78,7 @@ export function createRoom(canvas, holder) {
     const m = new THREE.Mesh(g, mat); m.position.y = elev; m.castShadow = cast; m.receiveShadow = true; parent.add(m); return m;
   };
   const floor = (w, d, x0 = 0, y0 = 0, extra = 0) => {
-    const t = floorTex.clone(); t.needsUpdate = true; t.repeat.set(w / 100, d / 100);
+    const t = floorTexFor(floorKind).clone(); t.needsUpdate = true; t.repeat.set(w / (floorKind === "check" ? 120 : 100), d / (floorKind === "check" ? 120 : 100));
     const f = new THREE.Mesh(new THREE.PlaneGeometry(w * M, d * M), new THREE.MeshStandardMaterial({ map: t, roughness: .9 }));
     f.rotation.x = -Math.PI / 2; f.position.set((x0 + w / 2) * M, 0, (y0 + d / 2) * M); f.receiveShadow = true; shell.add(f);
   };
@@ -80,6 +87,8 @@ export function createRoom(canvas, holder) {
   function buildShell(room) {
     clear(shell); walls = [];
     const A = window.App;
+    floorKind = FLOOR3[room] || (A.isStudio(room) ? "wood" : "carpet");
+    MAT.chairG.color.set(room === "esc" ? 0xe8b923 : (room === "jt" || room === "at" || room === "pi" || room === "pn") ? 0xc9a878 : 0x8ea58a);
     if (A.isOpen(room) && !A.isTerrace(room) && A.OPEN[room].draw) {
       const T = A.OPEN[room], D = T.draw;
       const gr = new THREE.Mesh(new THREE.PlaneGeometry(80, 80), std(0xdfe8dc)); gr.rotation.x = -Math.PI / 2; gr.position.set(T.x * M / 2, -.03, T.y * M / 2); gr.receiveShadow = true; shell.add(gr);

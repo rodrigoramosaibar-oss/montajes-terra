@@ -53,11 +53,15 @@ function apply(mutate) {
   change();
 }
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
+const FLOOR = { s1: "carpet", s2: "carpet", s3: "carpet", esc: "check", pi: "stone", pn: "stone", jr: "zellige", jt: "stone", az: "zellige", l1: "zellige", l2: "zellige", at: "stone", lv: "terrazzo", lb: "terrazzo", pc: "stone", ps: "stone" };
+const floorOf = r => "url(#f_" + (FLOOR[r] || (isStudio(r) ? "wood" : "carpet")) + ")";
 const esc = t => String(t).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 
 /* ---------- dibujo ---------- */
-const chair = (s, white) => `<g transform="translate(${s.x} ${s.y}) rotate(${s.a})${white ? " scale(.82 .8)" : ""}"><rect x="-21" y="-19" width="42" height="40" rx="11" fill="${white ? "#ffffff" : "#6f8a4a"}" stroke="${white ? "#63706b" : "#4d6232"}" stroke-width="3"/><rect x="-21" y="-27" width="42" height="10" rx="5" fill="${white ? "#63706b" : "#3f5229"}"/></g>`;
-const txt = (x, y, t, size, fill, extra = "") => `<text x="${x}" y="${y}" font-family="Schibsted Grotesk, sans-serif" font-size="${size}" fill="${fill}" text-anchor="middle" dominant-baseline="central" ${extra}>${esc(t)}</text>`;
+let chairKind = "sage";
+const CHAIR = { sage: ["#8ea58a", "#2c3234", "#6e8669"], yellow: ["#e8b923", "#f4efe6", "#c99a0c"], rattan: ["#c9a878", "#7a5f3a", "#a98a5c"] };
+const chair = (s, white) => { const [c, st, bk] = CHAIR[chairKind]; return `<g transform="translate(${s.x} ${s.y}) rotate(${s.a})${white ? " scale(.82 .8)" : ""}"><rect x="-21" y="-19" width="42" height="40" rx="11" fill="${white ? "#ffffff" : c}" stroke="${white ? "#63706b" : st}" stroke-width="3"/><rect x="-21" y="-27" width="42" height="10" rx="5" fill="${white ? "#63706b" : bk}"/></g>`; };
+const txt = (x, y, t, size, fill, extra = "") => `<text x="${x}" y="${y}" font-family="Jost, Helvetica Neue, Arial, sans-serif" font-size="${size}" fill="${fill}" text-anchor="middle" dominant-baseline="central" ${extra}>${esc(t)}</text>`;
 
 const metres = cm => String(+(cm / 100).toFixed(2)).replace(".", ",");
 
@@ -124,13 +128,13 @@ function studioLayer(room) {
   /* aires acondicionados del Studio 3: pared inferior y pared derecha, junto a la esquina superior */
   const ac = room === "s3" ? [[263, y - 36, 105, 30, 0], [x - 36, 118, 30, 105, 90]].map(([ax, ay, w, h, r]) => `<rect x="${ax}" y="${ay}" width="${w}" height="${h}" fill="#d9dfdb" stroke="#14302a" stroke-width="4"/>` + txt(0, 0, "A/A alto", 22, "#14302a", `transform="translate(${ax + w / 2} ${ay + h / 2}) rotate(${r})"`)).join("") : "";
   const size = top ? `${metres(x)} × ${metres(y)} / ${metres(y - top)} m` : `${metres(x)} × ${metres(y)} m`;
-  return `<path d="${shape}" fill="#faf8f1"/><path d="${shape}" fill="url(#grid)"/><path d="${shape}" fill="none" stroke="#14302a" stroke-width="14"/>`
+  return `<path d="${shape}" fill="${floorOf(room)}"/><path d="${shape}" fill="none" stroke="#14302a" stroke-width="14"/>`
     + `<path d="${p.win}" stroke="#8fc0d0" stroke-width="16"/><path d="${p.door}" stroke="#b9863f" stroke-width="20"/><path d="${p.screen}" stroke="#14302a" stroke-width="10" stroke-dasharray="30 14"/>`
     + ac + txt(x / 2, -55, `${ROOMS[room]}   ${size}`, 34, "#14302a", 'font-weight="800"');
 }
 function terraceLayer() {
   const { x, y, fixed } = TERRACE;
-  let g = `<rect width="${x}" height="${y}" fill="#f3efe4"/><rect width="${x}" height="${y}" fill="url(#grid)"/>`;
+  let g = `<rect width="${x}" height="${y}" fill="url(#f_stone)"/>`;
   for (const o of fixed) {
     const w = o.x1 - o.x0, h = o.y1 - o.y0, fill = { planter: "#cfdcc4", square: "#cfdcc4", bench: "#d9d2c0", bar: "#e3dccb" }[o.k];
     g += `<rect x="${o.x0}" y="${o.y0}" width="${w}" height="${h}" fill="${fill}"/>`;
@@ -169,11 +173,11 @@ const smoothPath = pts => { /* Catmull-Rom cerrada → Bézier */
   return d + "Z";
 };
 const polyPath = pts => "M" + pts.map(p => p.join(" ")).join("L") + "Z";
-const HOLE_STYLE = { planter: ["#d4e0c8", "#8a9a7c"], tree: ["#b9cfa4", "#6f8a4a"], pool: ["#aee0f4", "#5aa9cf"], piano: ["#e4ddcc", "#a59d88"], bar: ["#d8c59c", "#9a7f3f"], void: ["#cfd6d2", "none"] };
+const HOLE_STYLE = { planter: ["#d4e0c8", "#8a9a7c"], tree: ["#b9cfa4", "#6f8a4a"], pool: ["#aee0f4", "#5aa9cf"], piano: ["#e4ddcc", "#a59d88"], bar: ["#d8c59c", "#9a7f3f"], void: ["url(#f_void)", "#bdbab0"] };
 const centroid = pts => [pts.reduce((s, p) => s + p[0], 0) / pts.length, pts.reduce((s, p) => s + p[1], 0) / pts.length];
 function shapedLayer(room) {
   const T = OPEN[room], D = T.draw, x = T.x, y = T.y, smooth = D.smooth;
-  let g = `<path d="${smooth ? smoothPath(D.outline) : polyPath(D.outline)}" fill="#faf8f1"/><path d="${smooth ? smoothPath(D.outline) : polyPath(D.outline)}" fill="url(#grid)"/>`;
+  let g = `<path d="${smooth ? smoothPath(D.outline) : polyPath(D.outline)}" fill="${floorOf(room)}"/>`;
   for (const h of D.holes) {
     const [fill, stroke] = HOLE_STYLE[h.k] || HOLE_STYLE.void, c = centroid(h.pts);
     g += `<path d="${h.k === "tree" || h.curve ? smoothPath(h.pts) : polyPath(h.pts)}" fill="${fill}" stroke="${stroke}" stroke-width="${stroke === "none" ? 0 : 10}" stroke-linejoin="round"/>`;
@@ -195,9 +199,9 @@ function shapedLayer(room) {
 function openLayer(room) {
   const T = OPEN[room], x = T.x, y = T.y;
   if (T.draw) return shapedLayer(room);
-  let g = `<rect width="${x}" height="${y}" fill="#faf8f1"/><rect width="${x}" height="${y}" fill="url(#grid)"/>`;
+  let g = `<rect width="${x}" height="${y}" fill="${floorOf(room)}"/>`;
   for (const o of T.fixed) {
-    const fill = { void: "#cfd6d2", service: "#e0dccd", bar: "#d8c59c", planter: "#d4e0c8", col: "#9aa6a1", block: "#e0dccd", buffet: "#ecd7b0", stairs: "#e4e1d6", pool: "#aee0f4" }[o.k] || "#cfd6d2";
+    const fill = { void: "url(#f_void)", service: "#e0dccd", bar: "#d8c59c", planter: "#d4e0c8", col: "#9aa6a1", block: "#e0dccd", buffet: "#ecd7b0", stairs: "#e4e1d6", pool: "#aee0f4" }[o.k] || "#cfd6d2";
     g += `<rect x="${o.x0}" y="${o.y0}" width="${o.x1 - o.x0}" height="${o.y1 - o.y0}" rx="${o.k === "col" ? 6 : 0}" fill="${fill}"${o.k === "void" ? ' opacity=".85"' : ""}/>`;
     if (o.k === "stairs") { const n = 5, h = (o.y1 - o.y0) / n; for (let i = 1; i < n; i++) g += `<path d="M${o.x0} ${o.y0 + i * h}H${o.x1}" stroke="#bdb8a6" stroke-width="5"/>`; }
     if (o.k === "pool") g += `<rect x="${o.x0}" y="${o.y0}" width="${o.x1 - o.x0}" height="${o.y1 - o.y0}" fill="none" stroke="#5aa9cf" stroke-width="8"/>`;
@@ -211,7 +215,14 @@ function openLayer(room) {
 }
 function roomLayer(room) {
   const inRoom = k => room.includes(k);
-  let g = `<defs><pattern id="grid" width="100" height="100" patternUnits="userSpaceOnUse"><path d="M100 0H0V100" fill="none" stroke="#e4e1d6" stroke-width="2"/></pattern><pattern id="parquet" width="60" height="60" patternUnits="userSpaceOnUse"><rect width="60" height="60" fill="#e9d2a8"/><path d="M0 0H60M0 30H60M30 0V30M0 30V60" stroke="#c9a96f" stroke-width="3" fill="none"/></pattern></defs>`;
+  let g = `<defs><pattern id="grid" width="100" height="100" patternUnits="userSpaceOnUse"><path d="M100 0H0V100" fill="none" stroke="#e4e1d6" stroke-width="2"/></pattern>
+<pattern id="f_carpet" width="100" height="100" patternUnits="userSpaceOnUse"><rect width="100" height="100" fill="#d3d8c6"/><path d="M100 0H0V100" fill="none" stroke="#bfc7ae" stroke-width="3"/><path d="M50 0V100M0 50H100" stroke="#c9d0b9" stroke-width="1.5"/></pattern>
+<pattern id="f_check" width="120" height="120" patternUnits="userSpaceOnUse"><rect width="120" height="120" fill="#f4eee4"/><rect width="60" height="60" fill="#e6c9b5"/><rect x="60" y="60" width="60" height="60" fill="#e6c9b5"/><path d="M0 0H120V120H0Z" fill="none" stroke="#fff" stroke-opacity=".35" stroke-width="2"/></pattern>
+<pattern id="f_void" width="40" height="40" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="40" height="40" fill="#ecebe6"/><path d="M0 0V40" stroke="#d3d1c9" stroke-width="5"/></pattern>
+<pattern id="f_stone" width="90" height="90" patternUnits="userSpaceOnUse"><rect width="90" height="90" fill="#ece3d1"/><path d="M90 0H0V90" fill="none" stroke="#d6cab2" stroke-width="2.5"/></pattern>
+<pattern id="f_wood" width="200" height="40" patternUnits="userSpaceOnUse"><rect width="200" height="40" fill="#e4cfa9"/><path d="M0 0H200M0 20H200" stroke="#cfb78b" stroke-width="2"/><path d="M60 0V20M140 20V40" stroke="#cfb78b" stroke-width="2"/></pattern>
+<pattern id="f_terrazzo" width="140" height="140" patternUnits="userSpaceOnUse"><rect width="140" height="140" fill="#efe8d9"/><g fill="#b9a98a" opacity=".55"><circle cx="20" cy="30" r="4"/><circle cx="75" cy="12" r="3"/><circle cx="110" cy="52" r="5"/><circle cx="45" cy="88" r="4"/><circle cx="96" cy="112" r="3"/><circle cx="14" cy="124" r="4"/></g><g fill="#7e8f78" opacity=".45"><circle cx="58" cy="50" r="3"/><circle cx="125" cy="100" r="4"/><circle cx="30" cy="62" r="2.5"/></g><path d="M140 0H0V140" fill="none" stroke="#d9cfb9" stroke-width="2"/></pattern>
+<pattern id="f_zellige" width="80" height="80" patternUnits="userSpaceOnUse"><rect width="80" height="80" fill="#efe6d3"/><path d="M80 0H0V80" fill="none" stroke="#dccfb3" stroke-width="2"/><rect x="34" y="34" width="12" height="12" fill="#5f7d5a" opacity=".16" transform="rotate(45 40 40)"/></pattern><pattern id="parquet" width="60" height="60" patternUnits="userSpaceOnUse"><rect width="60" height="60" fill="#e9d2a8"/><path d="M0 0H60M0 30H60M30 0V30M0 30V60" stroke="#c9a96f" stroke-width="3" fill="none"/></pattern></defs>`;
   if (isStudio(room)) return g + studioLayer(room);
   if (isTerrace(room)) return g + terraceLayer();
   if (isOpen(room)) return g + openLayer(room);
@@ -220,7 +231,7 @@ function roomLayer(room) {
   const names = { 1: "Terra 1", 2: "Terra 2", 3: "Terra 3" };
   for (const k of ["3", "2", "1"]) {
     const [a, b] = SEG[k], on = inRoom(k);
-    g += `<rect x="${a}" y="0" width="${b - a}" height="${H}" fill="${on ? "#faf8f1" : "#d9dfdb"}"/>`;
+    g += `<rect x="${a}" y="0" width="${b - a}" height="${H}" fill="${on ? "url(#f_carpet)" : "#d9dfdb"}"/>`;
     if (on) g += `<rect x="${a}" y="0" width="${b - a}" height="${H}" fill="url(#grid)"/>`;
     g += txt((a + b) / 2, -190, names[k], 52, on ? "#14302a" : "#8b9893", 'font-weight="800"');
   }
@@ -326,6 +337,7 @@ function keepStage() {
 function regen() { if (S.blank) { items = S.manual = S.manual || []; return; } S.manual = null; selected = null; items = build(cfg(), S.pax, false); if (seated(items) < Math.min(S.pax, capacity(cfg()).max) && !stand(S.setup)) { const t = build(cfg(), S.pax, true); if (seated(t) > seated(items)) items = t; } keepStage(); }
 
 function planSVG(flags, sel) {
+  chairKind = ["esc", "pi", "pn", "at", "jt", "pc", "ps"].includes(S.room) ? ({ esc: "yellow", jt: "rattan", at: "rattan" }[S.room] || "rattan") : "sage";
   const green = { n: STOCK[S.chair] };
   let num = 0;
   const numbered = items.map(it => ["r180", "r200", "cocktail"].includes(it.type) ? 1 : 0);
