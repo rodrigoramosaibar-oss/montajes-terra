@@ -193,11 +193,13 @@ const pieceOf = id => { const T = OPEN[id]; return { outline: T.draw.outline, ou
 {
   const O = [230, 118, 47.4], c = ([a, b]) => [Math.round((a - O[0]) / O[2] * 100), Math.round((b - O[1]) / O[2] * 100)];
   const poly = P => P.map(c), tree = ([a, b], r = 34) => ({ k: "tree", pts: circPx([a, b], r).map(c) });
-  const T = [[1185, 118], [950, 125], [925, 160], [912, 210], [905, 270], [885, 335], [845, 395], [790, 440], [735, 490], [690, 545], [665, 600], [660, 660], [668, 720], [690, 780], [730, 835], [790, 872], [870, 888], [960, 888], [1005, 870], [1022, 830], [1030, 795], [1060, 780], [1110, 777], [1185, 777]];
+  const inner = [[950, 125], [925, 160], [912, 210], [905, 270], [885, 335], [845, 395], [790, 440], [735, 490], [690, 545], [665, 600], [660, 660], [668, 720], [690, 780], [730, 835], [790, 872], [870, 888], [960, 888]];
+  const outer = inner.map((p, i) => { const q = inner[Math.min(i + 1, inner.length - 1)], r = inner[Math.max(i - 1, 0)], tx = q[0] - r[0], ty = q[1] - r[1], L = Math.hypot(tx, ty) || 1; return [p[0] - ty / L * 36, p[1] + tx / L * 36]; });
+  const band = { k: "planter", name: "Jardinera", pts: poly([...inner, ...outer.reverse()]) };
+  const T = [[1185, 118], [590, 118], [565, 130], [275, 130], [275, 282], [480, 282], [470, 320], [462, 355], [255, 355], [255, 515], [457, 515], [460, 560], [462, 605], [230, 605], [230, 822], [515, 822], [545, 858], [605, 888], [700, 894], [870, 894], [960, 890], [1005, 872], [1022, 830], [1030, 795], [1060, 780], [1110, 777], [1185, 777]];
   const pc = (outline, holes = []) => ({ outline: poly(outline), holes: holes.map(h => tree(h)), items: [], no: ["imperial"], floor: "stone", dx: 0, dy: 0 });
-  OPEN.jt = { ...combineOpen([
-    pc(T, [[838, 300], [843, 540], [1005, 520], [755, 685], [940, 755]]),
-    pc(rectPx(275, 130, 383, 282)), pc(rectPx(255, 355, 383, 515)), pc(rectPx(230, 605, 383, 822))], "Jara Terrace"), base: NO_BASE };
+  const piece = pc(T, [[838, 300], [843, 540], [1005, 520], [755, 685], [940, 755]]); piece.holes.push(band);
+  OPEN.jt = { ...combineOpen([piece], "Jara Terrace"), base: NO_BASE };
   OPEN.jt.clear = whole(OPEN.jt.x, OPEN.jt.y);
 }
 /* "az+at+l1" (espacios del lobby/Azul) o "123+tz" (Terra + Terraza). Devuelve true si el id es válido y queda registrado. */
