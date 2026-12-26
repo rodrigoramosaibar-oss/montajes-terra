@@ -144,20 +144,25 @@ function terraceLayer() {
   return g + txt(x / 2, -70, `Terraza   ≈ ${metres(x)} × ${metres(y)} m`, 64, "#14302a", 'font-weight="800"');
 }
 const OPEN_NOTE = {
-  jt: "Silueta curva aproximada sobre el plano de la terraza (±1 m). Sin muebles fijos cargados todavía.",
-  jr: "Huella del plano general con una banda de servicio estimada. Faltan columnas y mobiliario fijo: validar en sala.",
-  az: "Solo la huella del plano general: no hay plano de detalle (barra, columnas, mobiliario fijo). Validar en sala.",
+  jt: "Borde curvo de la jardinera y árboles tomados del plano de la terraza (±1 m). Validar en sala.",
+  jr: "Columnas, bancadas, buffets y servicio leídos del plano de distribución (±1 m, sin cotas). Las zonas de mesas fijas se pueden retirar según el evento: validar en sala.",
+  az: "Barra isla, escaleras, columnas y asiento fijo leídos del plano de distribución (±1 m). Validar en sala.",
+  pi: "Entorno de la piscina: el vaso y las piscinas pequeñas no son montables. Medidas leídas del plano (±1 m). Exterior: plan de lluvia y seguridad junto al agua (barandas, distancia al borde) por confirmar.",
   esc: "Cinco plataformas dibujadas del plano de plataformas, sin cotas (escala estimada). Los aforos del plano (116 cóctel, 128 y 164 ceremonia) son orientativos, no una norma."
 };
 function openLayer(room) {
   const T = OPEN[room], x = T.x, y = T.y;
   let g = `<rect width="${x}" height="${y}" fill="#faf8f1"/><rect width="${x}" height="${y}" fill="url(#grid)"/>`;
   for (const o of T.fixed) {
-    const fill = { void: "#cfd6d2", service: "#d9d2c0", bar: "#c9b48a", planter: "#cfdcc4" }[o.k] || "#cfd6d2";
+    const fill = { void: "#cfd6d2", service: "#d9d2c0", bar: "#c9b48a", planter: "#cfdcc4", col: "#6b7a74", block: "#d9d2c0", banquette: "#cdbf9c", bench: "#d9d2c0", buffet: "#e3c9a0", stairs: "#dcd8cc", pool: "#a9dff5" }[o.k] || "#cfd6d2";
     g += `<rect x="${o.x0}" y="${o.y0}" width="${o.x1 - o.x0}" height="${o.y1 - o.y0}" fill="${fill}"${o.k === "void" ? ' opacity=".85"' : ""}/>`;
+    if (o.k === "stairs") { const n = 5, h = (o.y1 - o.y0) / n; for (let i = 1; i < n; i++) g += `<path d="M${o.x0} ${o.y0 + i * h}H${o.x1}" stroke="#a9a595" stroke-width="6"/>`; }
+    if (o.k === "pool") g += `<rect x="${o.x0}" y="${o.y0}" width="${o.x1 - o.x0}" height="${o.y1 - o.y0}" fill="none" stroke="#5aa9cf" stroke-width="8"/>`;
   }
-  const bars = T.fixed.filter(o => o.k === "bar" || o.k === "service");
-  for (const o of bars) g += txt((o.x0 + o.x1) / 2, (o.y0 + o.y1) / 2, o.k === "bar" ? "Barra" : "Servicio", 34, "#3d2f12", 'font-weight="700"');
+  const LBL = { bar: "Barra", service: "Servicio", buffet: "Buffet", block: "Zona fija" };
+  for (const o of T.fixed) if (LBL[o.k] && Math.min(o.x1 - o.x0, o.y1 - o.y0) > 120) g += txt((o.x0 + o.x1) / 2, (o.y0 + o.y1) / 2, LBL[o.k], 34, "#3d2f12", 'font-weight="700"');
+  const big = T.fixed.filter(o => o.k === "pool").sort((p, q) => (q.x1 - q.x0) * (q.y1 - q.y0) - (p.x1 - p.x0) * (p.y1 - p.y0))[0];
+  if (big) g += txt((big.x0 + big.x1) / 2, (big.y0 + big.y1) / 2, "Vaso de la piscina (no montable)", 44, "#1d5d80", 'font-weight="700"');
   g += `<rect width="${x}" height="${y}" fill="none" stroke="#14302a" stroke-width="10"/>`;
   return g + txt(x / 2, -60, `${ROOMS[room]}   ≈ ${metres(x)} × ${metres(y)} m   (gris: no utilizable)`, Math.max(34, x / 55), "#14302a", 'font-weight="800"');
 }
@@ -461,7 +466,7 @@ for (const k of ["3", "2", "1"]) {
   b.onclick = () => { goRoom("tz"); drawOpts(); refresh(); };
   $("terrace").appendChild(b);
 }
-for (const k of ["jr", "jt", "az", "esc"]) {
+for (const k of ["jr", "jt", "az", "esc", "pi"]) {
   const b = document.createElement("button"); b.dataset.k = k;
   b.innerHTML = `${ROOMS[k].replace(" (restaurante)", "")}<small>≈ ${Math.round(netArea(k))} m² útiles</small>`;
   b.onclick = () => { goRoom(k); drawOpts(); refresh(); };
@@ -612,7 +617,7 @@ $("add").onchange = e => {
 
 /* ---------- tabla de aforos ---------- */
 function drawCaps() {
-  const keys = ["1", "2", "3", "12", "23", "123", "s1", "s2", "s3", "tz", "jr", "jt", "az", "esc"];
+  const keys = ["1", "2", "3", "12", "23", "123", "s1", "s2", "s3", "tz", "jr", "jt", "az", "esc", "pi"];
   let h = `<thead><tr><th>Montaje</th>${keys.map(k => `<th>${ROOMS[k]}</th>`).join("")}</tr></thead><tbody>`;
   for (const [s, name] of Object.entries(SETUPS)) {
     h += `<tr><th scope="row">${name}</th>` + keys.map(k => {

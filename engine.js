@@ -5,7 +5,7 @@ const ROOMS = {
   "1": "Terra 1", "2": "Terra 2", "3": "Terra 3",
   "12": "Terra 1 + 2", "23": "Terra 2 + 3", "123": "Terra 1 + 2 + 3",
   s1: "Studio 1", s2: "Studio 2", s3: "Studio 3", tz: "Terraza",
-  jr: "Jara (restaurante)", jt: "Jara Terrace", az: "Azul Lounge", esc: "Escondido Rooftop"
+  jr: "Jara (restaurante)", jt: "Jara Terrace", az: "Azul Lounge", esc: "Escondido Rooftop", pi: "Piscina"
 };
 /* Terraza contigua a Terra 3 (su pared derecha). cm, estimados a escala sobre el plano del hotel (±1 m). */
 const TERRACE = { x: 2350, y: 2070, fixed: [
@@ -35,15 +35,39 @@ function fromZones(x, y, zones, fixed) { /* lo que no cae en ninguna zona útil 
 }
 const NO_BASE = { right: 0, left: 0, top: 0, bottom: 0 };
 const whole = (x, y) => ({ x0: 0, x1: x, y0: 0, y1: y });
-/* Jara Terrace: silueta curva del plano aproximada por escalones (huella 14,4 × 17 m) */
-const JT = { x: 1440, y: 1700, fixed: [
-  { k: "void", x0: 0, x1: 280, y0: 0, y1: 1145 }, { k: "void", x0: 280, x1: 560, y0: 0, y1: 860 }, { k: "void", x0: 560, x1: 840, y0: 0, y1: 570 }, { k: "void", x0: 840, x1: 1120, y0: 0, y1: 285 },
-  { k: "void", x0: 0, x1: 230, y0: 1425, y1: 1700 }, { k: "void", x0: 230, x1: 454, y0: 1560, y1: 1700 }
+/* Detalle levantado de la imagen del plano de distribución P2 (12,65 px/m). cv() pasa píxeles de recorte a cm. */
+const cv = (ox, oy, s) => (k, a, b, c, d) => ({ k, x0: Math.round((a - ox) / s * 100), y0: Math.round((b - oy) / s * 100), x1: Math.round((c - ox) / s * 100), y1: Math.round((d - oy) / s * 100) });
+const cvz = (ox, oy, s) => (a, b, c, d) => [(a - ox) / s * 100, (b - oy) / s * 100, (c - ox) / s * 100, (d - oy) / s * 100];
+const cols = (f, pts, r) => pts.map(([x, y]) => f("col", x - r, y - r, x + r, y + r));
+/* Jara terrace: borde curvo (jardinera) por escalones y árboles */
+const jtF = cv(175, 45, 50.6), jtZ = cvz(175, 45, 50.6);
+const JT_ZONES = [jtZ(480, 45, 750, 230), jtZ(400, 230, 750, 330), jtZ(300, 330, 750, 430), jtZ(200, 430, 750, 560), jtZ(180, 560, 750, 720), jtZ(250, 720, 750, 850)];
+const JT = { x: 1136, y: 1610 };
+JT.fixed = fromZones(JT.x, JT.y, JT_ZONES, [[380, 240], [400, 470], [560, 465], [295, 635], [490, 710]].map(([x, y]) => jtF("planter", x - 55, y - 55, x + 55, y + 55)));
+/* Jara (restaurante): interior 29,6 × 20,2 m con columnas, bancadas, buffets y servicio */
+const jF = cv(70, 62, 37.95);
+const JR = { x: 2965, y: 2022, fixed: [
+  jF("block", 305, 368, 432, 525), jF("banquette", 520, 380, 610, 515), jF("banquette", 683, 380, 775, 515),
+  jF("bench", 165, 262, 255, 293), jF("bench", 445, 262, 620, 293), jF("bench", 755, 148, 787, 290), jF("bench", 65, 598, 130, 622), jF("bench", 200, 594, 322, 622),
+  jF("bench", 445, 594, 582, 622), jF("bench", 692, 594, 790, 770), jF("bench", 962, 594, 1150, 622),
+  jF("buffet", 975, 110, 1125, 285), jF("buffet", 985, 725, 1150, 765),
+  jF("service", 65, 620, 258, 800), jF("service", 1155, 262, 1200, 830)
+].concat(cols(jF, [[600, 168], [768, 168], [990, 168], [373, 278], [512, 278], [600, 278], [768, 278], [990, 278], [240, 388], [373, 388], [512, 388], [600, 388], [768, 388], [990, 390], [1195, 390], [768, 448], [240, 503], [373, 503], [512, 503], [600, 503], [768, 503], [1195, 503], [240, 608], [512, 608], [768, 608], [990, 608], [1195, 608], [240, 720], [373, 720], [512, 720], [768, 720], [1195, 720], [512, 775], [768, 768], [990, 775]], 12)) };
+/* Azul Lounge (cocktail bar): 8,8 × 17,4 m con barra isla, escaleras y asiento fijo del lado este */
+const aF = cv(65, 90, 50.6);
+const AZ = { x: 880, y: 1740, fixed: [
+  aF("bar", 125, 370, 365, 695), aF("stairs", 235, 105, 350, 175), aF("stairs", 235, 885, 350, 960), aF("bench", 440, 395, 505, 670)
+].concat(cols(aF, [[65, 95], [230, 95], [350, 95], [510, 95], [65, 380], [215, 380], [65, 680], [215, 680], [65, 960], [230, 960], [350, 960], [510, 960], [510, 240], [510, 385], [510, 530], [510, 680], [510, 825]], 13)) };
+/* Piscina y su entorno: vaso, piscinas pequeñas, jardineras y escaleras; las tumbonas son mobiliario móvil */
+const pF = cv(60, 105, 25.3);
+const PI = { x: 3715, y: 2115, fixed: [
+  pF("pool", 88, 205, 972, 375), pF("pool", 88, 375, 312, 400), pF("pool", 605, 375, 972, 400),
+  pF("pool", 640, 130, 750, 200), pF("pool", 795, 130, 905, 200),
+  pF("planter", 600, 125, 635, 200), pF("planter", 755, 125, 790, 200), pF("planter", 908, 125, 940, 200),
+  pF("stairs", 570, 125, 600, 200), pF("stairs", 943, 125, 972, 200),
+  pF("planter", 315, 578, 605, 630), pF("planter", 685, 580, 720, 620),
+  pF("block", 60, 105, 312, 150)
 ] };
-/* Jara (restaurante): huella del plano general 32 × 20,6 m; se descuenta una banda de servicio al sur (estimada) */
-const JR = { x: 3200, y: 2060, fixed: [{ k: "service", x0: 0, x1: 3200, y0: 1700, y1: 2060 }] };
-/* Azul Lounge: huella del plano general (sin plano de detalle) */
-const AZ = { x: 950, y: 2130, fixed: [] };
 /* Escondido Rooftop: 5 plataformas (plano de plataformas, 1 px = 3,2 cm; origen en la plataforma 5). Estimado, sin cotas. */
 const px = (a, b, c, d) => [(a - 100) * 3.2, (b - 70) * 3.2, (c - 100) * 3.2, (d - 70) * 3.2];
 const ESC_ZONES = [
@@ -60,6 +84,7 @@ const OPEN = {
   tz: { ...TERRACE, base: { right: 0, left: 200, top: 605, bottom: 440 }, clear: { x0: 960, x1: 2350, y0: 620, y1: 1620 } },
   jt: { ...JT, no: ["imperial"], base: NO_BASE, clear: whole(JT.x, JT.y) },
   jr: { ...JR, base: NO_BASE, clear: whole(JR.x, JR.y) },
+  pi: { ...PI, no: ["imperial", "escuela", "u"], base: NO_BASE, clear: whole(PI.x, PI.y) },
   az: { ...AZ, base: NO_BASE, clear: whole(AZ.x, AZ.y) },
   esc: { ...ESC, no: ["imperial", "teatro"], base: NO_BASE, clear: whole(ESC.x, ESC.y) }
 };

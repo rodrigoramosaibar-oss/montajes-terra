@@ -6,6 +6,7 @@ const M = 0.01;                         // cm → m
 const rad = d => d * Math.PI / 180;
 const std = (color, o = {}) => new THREE.MeshStandardMaterial({ color, roughness: .85, metalness: 0, ...o });
 const MAT = {
+  water: new THREE.MeshStandardMaterial({ color: 0x9fdcf2, roughness: .15 }),
   cloth: std(0xfbfaf6, { roughness: 1 }), chairG: std(0x6f8a4a), chairW: std(0xf2f2ee), backW: std(0x63706b), leg: std(0x2b3438, { metalness: .4, roughness: .5 }),
   wall: std(0xffffff, { roughness: 1 }), glass: std(0x9fd0e2, { transparent: true, opacity: .38, roughness: .1 }), wood: std(0xb98f5b),
   dark: std(0x2c574b), stage: std(0x2e4a3a), buffet: std(0xd9c7a3), grey: std(0xcfd6d3), green: std(0x8fa97c), trunk: std(0x6b5a3e), door: std(0xc28a2c),
@@ -78,7 +79,12 @@ export function createRoom(canvas, holder) {
       for (const o of T.fixed) {
         if (o.k === "void") box(shell, o.x0, o.x1, o.y0, o.y1, .06, MAT.grey);
         else if (o.k === "bar") { box(shell, o.x0, o.x1, o.y0, o.y1, 1.1, MAT.dark); box(shell, o.x0 - 3, o.x1 + 3, o.y0 - 3, o.y1 + 3, .04, MAT.wood, 1.1); }
-        else box(shell, o.x0, o.x1, o.y0, o.y1, 1.2, MAT.wood);
+        else if (o.k === "pool") box(shell, o.x0, o.x1, o.y0, o.y1, .02, MAT.water || MAT.grey);
+        else if (o.k === "col") box(shell, o.x0, o.x1, o.y0, o.y1, 3.2, MAT.grey);
+        else if (o.k === "planter") box(shell, o.x0, o.x1, o.y0, o.y1, .7, MAT.green);
+        else if (o.k === "stairs") box(shell, o.x0, o.x1, o.y0, o.y1, .3, MAT.grey);
+        else if (o.k === "bench" || o.k === "banquette") box(shell, o.x0, o.x1, o.y0, o.y1, .45, MAT.wood);
+        else box(shell, o.x0, o.x1, o.y0, o.y1, o.k === "buffet" ? .9 : 1.2, MAT.wood);
       }
       info = { x0: 0, x1: T.x, y0: 0, y1: T.y, h: 2.4 }; return;
     }
