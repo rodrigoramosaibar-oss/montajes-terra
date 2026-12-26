@@ -206,7 +206,26 @@ function ensureRoom(room) {
 const comboKey = ids => AZ_ORDER.filter(i => ids.includes(i)).join("+");
 const isOpen = room => room in OPEN || ensureRoom(room) && room in OPEN;
 const notOn = (room, s) => isOpen(room) && (NOT_ON_TERRACE.includes(s) || (OPEN[room].no || []).includes(s));
-const overFixed = (it, room = "tz") => OPEN[room].fixed.some(o => it.x > o.x0 && it.x < o.x1 && it.y > o.y0 && it.y < o.y1);
+/* huella de un mueble (cm): círculo o rectángulo con sus sillas, para saber si pisa algo fijo */
+function footprint(it) {
+  const sw = it.rot === 90 || it.rot === 270;
+  if (it.type === "r180") return { r: 90 };
+  if (it.type === "r200") return { r: 100 };
+  if (it.type === "cocktail") return { r: 50 };
+  if (it.type === "imperial") return it.along === "y" ? { hw: it.w / 2 + 45, hh: it.h / 2 } : { hw: it.w / 2, hh: it.h / 2 + 45 };
+  let hw, hh;
+  if (it.type === "row") { hw = it.w / 2 + 8; hh = 36; } else if (it.type === "board") { hw = 104; hh = 36; }
+  else if (it.w && it.h) { hw = it.w / 2; hh = it.h / 2; } else { hw = hh = 20; }
+  return sw ? { hw: hh, hh: hw } : { hw, hh };
+}
+const hitsFixed = (it, fixed, tol = 5) => {
+  const f = footprint(it);
+  return fixed.some(o => {
+    if (f.r) { const dx = Math.max(o.x0 - it.x, 0, it.x - o.x1), dy = Math.max(o.y0 - it.y, 0, it.y - o.y1); return dx * dx + dy * dy < (f.r - tol) * (f.r - tol); }
+    return o.x0 < it.x + f.hw - tol && o.x1 > it.x - f.hw + tol && o.y0 < it.y + f.hh - tol && o.y1 > it.y - f.hh + tol;
+  });
+};
+const overFixed = (it, room = "tz") => hitsFixed(it, OPEN[room].fixed);
 /* fondo que ya ocupa lo fijo en cada orientación, y zona despejada para mesas imperiales */
 const netArea = room => {
   if (!isOpen(room)) { const b = bounds(room); return (b.x1 - b.x0) * b.y1 / 1e4; }
@@ -603,7 +622,8 @@ function build(cfg, N, tight) {
   const fn = { gala: buildRounds, cabaret: buildRounds, teatro: buildTheatre, escuela: buildSchool, u: buildU, imperial: buildImperial, coctel: buildCocktail, coffee: buildCocktail }[cfg.setup];
   if (notOn(cfg.room, cfg.setup)) return [];
   const main = fn(cfg, f, ex, N, tight, cfg.room, front);
-  const all = ex.items.concat(main, gueridons(cfg, f));
+  const ok = isOpen(cfg.room) ? main.filter(i => i.head || !hitsFixed(i, OPEN[cfg.room].fixed)) : main;   /* en espacios abiertos no se propone nada sobre lo fijo */
+  const all = ex.items.concat(ok, gueridons(cfg, f));
   if (slant(cfg.room)) all.forEach(i => i.y += slant(cfg.room));
   return all;
 }
@@ -663,4 +683,4 @@ function count(items, chair = "green") {
   c[other] = c.chairs - c[chair];
   return c;
 }
-if (typeof module !== "undefined") module.exports = { ensureRoom, comboKey, AZ_ORDER, build, capacity, count, seated, ROOMS, SETUPS, PER, STUDIOS, bounds, TERRACE, OPEN, isOpen, notOn, netArea, overFixed, slant, extrasOnly, ROUND_ROOM };
+if (typeof module !== "undefined") module.exports = { hitsFixed, footprint, ensureRoom, comboKey, AZ_ORDER, build, capacity, count, seated, ROOMS, SETUPS, PER, STUDIOS, bounds, TERRACE, OPEN, isOpen, notOn, netArea, overFixed, slant, extrasOnly, ROUND_ROOM };
