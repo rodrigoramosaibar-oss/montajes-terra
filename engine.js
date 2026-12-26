@@ -556,6 +556,51 @@ function buildU(cfg, f, ex, N, tight) {
   return items;
 }
 
+/* Imperiales en espacios abiertos: se colocan una a una en los huecos libres (sin pisar lo fijo ni los muros), la más larga que quepa primero */
+function imperialOpen(cfg, room, N, tight, tw, b) {
+  const wide = cfg.wide, heads = wide === 4 ? 6 : 0, fixed = OPEN[room].fixed, W = OPEN[room].x, H = OPEN[room].y;
+  const edge = tight ? 80 : 100, gap = tight ? 100 : 130, step = 20;
+  const inside = (x, y, hw, hh) => x - hw >= b.x0 + edge * .5 && x + hw <= b.x1 - edge * .5 && y - hh >= b.y0 + edge * .5 && y + hh <= b.y1 - edge * .5;
+  const mkTable = (cx, cy, segs, share, along) => {
+    const L = segs * 180 + (heads ? 90 : 0), w = along === "x" ? L : tw, h = along === "x" ? tw : L, seats = [];
+    let sides = Math.min(share, segs * 6);
+    for (let i = 0; i < segs * 3; i++) for (const sg of [-1, 1]) {
+      if (sides <= 0) break;
+      const o = -segs * 90 + 30 + i * 60, q = sg * (tw / 2 + 8);
+      seats.push(along === "x" ? { x: o, y: q, a: sg > 0 ? 180 : 0 } : { x: q, y: o, a: sg > 0 ? 90 : 270 });
+      sides--;
+    }
+    let hd = share - Math.min(share, segs * 6);
+    for (const sg of [-1, 1]) for (let i = 0; i < 3 && hd > 0; i++, hd--) {
+      const o = sg * (L / 2 + 8), q = (i - 1) * 60;
+      seats.push(along === "x" ? { x: o, y: q, a: sg > 0 ? 90 : 270 } : { x: q, y: o, a: sg > 0 ? 180 : 0 });
+    }
+    return item("imperial", { x: cx, y: cy }, { w, h, segs, wide, along, boards: segs * wide + (heads ? 2 : 0), seats });
+  };
+  const run = along => {
+    const placed = [], boardsMax = STOCK.board; let left = N, boards = 0;
+    while (left > 0) {
+      let best = null;
+      for (let segs = Math.min(Math.ceil(Math.max(1, left - heads) / 6), 8); segs >= 1 && !best; segs--) {
+        const bb = segs * wide + (heads ? 2 : 0); if (boards + bb > boardsMax) continue;
+        const L = segs * 180 + (heads ? 90 : 0), hw = (along === "x" ? L : tw + 90) / 2 + (along === "x" ? 0 : 0), hh = (along === "x" ? tw + 90 : L) / 2;
+        const fw = along === "x" ? L / 2 : tw / 2 + 45, fh = along === "x" ? tw / 2 + 45 : L / 2;
+        for (let y = b.y0 + fh + edge * .5; y <= b.y1 - fh - edge * .5 && !best; y += step) for (let x = b.x0 + fw + edge * .5; x <= b.x1 - fw - edge * .5; x += step) {
+          const probe = { type: "imperial", x, y, w: along === "x" ? L : tw, h: along === "x" ? tw : L, along, rot: 0 };
+          if (hitsFixed(probe, fixed, -15)) continue;
+          if (placed.some(p => Math.abs(p.x - x) < p.fw + fw + gap && Math.abs(p.y - y) < p.fh + fh + gap)) continue;
+          best = { x, y, segs, fw, fh, bb }; break;
+        }
+      }
+      if (!best) break;
+      const share = Math.min(left, best.segs * 6 + heads); left -= share; boards += best.bb; placed.push({ ...best, share });
+    }
+    return placed.map(p => mkTable(p.x, p.y, p.segs, p.share, along));
+  };
+  const rx = run("x"), ry = run("y"), sc = r => r.reduce((n, t) => n + t.seats.length, 0);
+  return sc(ry) > sc(rx) ? ry : rx;
+}
+
 function buildImperial(cfg, f, ex, N, tight, room, front) {
   const wide = cfg.wide, tw = wide * 45;
   let b = bounds(room);
@@ -573,6 +618,7 @@ function buildImperial(cfg, f, ex, N, tight, room, front) {
   const barSide = cfg.extras.bar || cfg.extras.drink ? 100 : 0;
   const maxSeg = Math.floor((len - 2 * end - (wide === 4 ? 140 : 0) - barSide) / 180);
   const maxT = Math.floor((across - 2 * wall - tw + pitch) / pitch);
+  if (isOpen(room) && !String(room).includes("tz")) return imperialOpen(cfg, room, N, tight, tw, b);   /* la Terraza conserva su cálculo validado */
   if (maxSeg < 1 || maxT < 1) return [];
   const heads = wide === 4 ? 6 : 0, bps = wide;
   /* menos mesas posibles que sienten a N respetando el stock de tableros; si ninguna llega, la de más capacidad */
