@@ -13,15 +13,17 @@ const std = (color, o = {}) => new THREE.MeshStandardMaterial({ color, roughness
 const K = 1 / 3.06;
 const rc = (x0, y0, x1, y1) => [[x0, y0], [x1, y0], [x1, y1], [x0, y1]];
 const C = { salon: 0x1f6f8b, rest: 0xc28a2c, ext: 0x5f9a6e, agua: 0x4fb0c8, pink: 0xc04a74 };
-const ESC = [[470, 446, 516, 490], [432, 446, 470, 490], [405, 446, 432, 490], [376, 446, 405, 490], [342, 446, 376, 490]]; // plataformas 1 a 5, de este a oeste
+// Plataformas de Escondido (planta 4 del edificio Mediterráneo, mitad oeste; barra y aseos al este, piscina al oeste). x en pt, aproximadas
+const ESC = [[390, 436, 414, 478], [362, 436, 390, 478], [340, 436, 362, 478], [320, 436, 340, 478], [305, 436, 320, 478]];
+const ESC_ELEV = 7.3;
 const SPACES = [
   { id: "t3", name: "Terra 3", group: "Salones", color: C.salon, room: "3", parts: [{ poly: rc(549, 208, 574, 255), elev: 0, h: 4.3 }], area: "≈ 123 m²", alt: "4,3 m" },
   { id: "t2", name: "Terra 2", group: "Salones", color: C.salon, room: "2", parts: [{ poly: rc(574, 208, 600, 255), elev: 0, h: 4.3 }], area: "≈ 128 m²", alt: "4,3 m" },
   { id: "t1", name: "Terra 1", group: "Salones", color: C.salon, room: "1", parts: [{ poly: rc(600, 208, 625, 255), elev: 0, h: 4.3 }], area: "≈ 121 m²", alt: "4,3 m", extra: "Con escenario fijo" },
   { id: "s4", name: "Studio 4", group: "Salones", color: C.salon, room: null, parts: [{ poly: rc(628, 226, 648, 247), elev: 0, h: 3 }], area: "≈ 42 m²", alt: "pendiente", note: "Junto a Terra. Falta el plano para montarlo." },
-  { id: "s3", name: "Studio 3", group: "Salones", color: C.salon, room: "s3", parts: [{ poly: rc(676, 208, 695, 234), elev: 4.4, h: 3.3 }], area: "≈ 50 m²", alt: "hasta 3,3 m" },
-  { id: "s1", name: "Studio 1", group: "Salones", color: C.salon, room: "s1", parts: [{ poly: rc(702, 252, 722, 270), elev: 4.4, h: 2.25 }], area: "≈ 38 m²", alt: "2,25 m" },
-  { id: "s2", name: "Studio 2", group: "Salones", color: C.salon, room: "s2", parts: [{ poly: rc(702, 270, 722, 282), elev: 4.4, h: 2.25 }], area: "≈ 26 m²", alt: "2,25 m" },
+  { id: "s3", name: "Studio 3", group: "Salones", color: C.salon, room: "s3", parts: [{ poly: rc(676, 208, 695, 234), elev: 0, h: 3.3 }], area: "≈ 50 m²", alt: "hasta 3,3 m" },
+  { id: "s1", name: "Studio 1", group: "Salones", color: C.salon, room: "s1", parts: [{ poly: rc(702, 252, 722, 270), elev: 0, h: 2.25 }], area: "≈ 38 m²", alt: "2,25 m" },
+  { id: "s2", name: "Studio 2", group: "Salones", color: C.salon, room: "s2", parts: [{ poly: rc(702, 270, 722, 282), elev: 0, h: 2.25 }], area: "≈ 26 m²", alt: "2,25 m" },
   { id: "tz", name: "Terraza Terra", group: "Exteriores", color: C.ext, room: "tz", parts: [{ poly: rc(477, 194, 549, 257), elev: 0, h: .35 }], area: "≈ 485 m² (lo fijo incluido)", alt: "al aire libre" },
   { id: "pool", name: "Piscina", group: "Exteriores", color: C.agua, room: null, parts: [{ poly: rc(497, 306, 606, 332), elev: 0, h: .2 }], area: "≈ 300 m² de lámina", alt: "—", note: "Sin medidas de montaje todavía." },
   { id: "garden", name: "Jardines", group: "Exteriores", color: C.ext, room: null, parts: [{ poly: MAP.garden, elev: 0, h: .08 }], area: "≈ 5.000 m² de exteriores", alt: "—", note: "Sin medidas de montaje todavía.", ghost: true },
@@ -29,7 +31,7 @@ const SPACES = [
   { id: "jarat", name: "Jara Terrace", group: "Restaurantes y bares", color: C.rest, room: null, parts: [{ poly: MAP.jaraTerrace, elev: 0, h: .5 }], area: "≈ 330 m²", alt: "al aire libre", note: "Falta el plano acotado para montarla." },
   { id: "azul", name: "Azul Lounge", group: "Restaurantes y bares", color: C.rest, room: null, parts: [{ poly: rc(634, 283, 663, 348), elev: 0, h: 4.2 }], area: "≈ 200 m² (huella en el plano)", alt: "pendiente", note: "Faltan las medidas del bar para poder montarlo." },
   { id: "costa", name: "Pool Bar Costa Club", group: "Restaurantes y bares", color: C.rest, room: null, parts: [{ poly: rc(490, 251, 528, 300), elev: 0, h: 3.6 }], area: "≈ 200 m² (huella en el plano)", alt: "pendiente", note: "Faltan las medidas para poder montarlo." },
-  { id: "esc", name: "Escondido Rooftop", group: "Restaurantes y bares", color: C.pink, room: null, parts: ESC.map((r, i) => ({ poly: rc(...r), elev: 13 + i * .5, h: .35 })), area: "≈ 450 m² en 5 plataformas", alt: "azotea escalonada", extra: "Plano: 116 pax lounge · 128–164 pax ceremonia", note: "Montaje por plataformas pendiente (plantas 1 a 5 y capacidades ya recibidas)." }
+  { id: "esc", name: "Escondido Rooftop", group: "Restaurantes y bares", color: C.pink, room: null, parts: ESC.map((r, i) => ({ poly: rc(...r), elev: ESC_ELEV + i * .35, h: .35 })), area: "≈ 450 m² en 5 plataformas", alt: "planta 4 de Mediterráneo", extra: "Plano: 116 pax lounge · 128–164 pax ceremonia", note: "Montaje por plataformas pendiente (plantas 1 a 5 y capacidades ya recibidas)." }
 ];
 for (const sp of SPACES) { const xs = sp.parts.flatMap(p => p.poly.map(q => q[0])), ys = sp.parts.flatMap(p => p.poly.map(q => q[1])); sp.bbox = [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)]; sp.elev = Math.min(...sp.parts.map(p => p.elev)); sp.h = Math.max(...sp.parts.map(p => p.elev + p.h)) - sp.elev; }
 const GROUPS = ["Salones", "Exteriores", "Restaurantes y bares"];
@@ -70,10 +72,10 @@ prism(rc(497, 290, 606, 345), 0, .05, std(0xe1d9c5));                  // solár
 // edificios (masas translúcidas, con los pisos de la leyenda del plano)
 building(MAP.terraBlock, 4.6);
 building(MAP.studio3Block, 8); building(MAP.reception, 8.5);
-building(rc(710, 323, 759, 434), 10.5);                                // 1 Atrium (Patio)
-building(rc(521, 434, 688, 479), 13);                                  // 2 Mirador
-building(MAP.miramar, 13);                                             // 3 Miramar (Mediterráneo)
-building(MAP.jardin, 10);                                              // 4 El Jardín (Abanico)
+building(rc(710, 323, 759, 434), 12.5);                                // 1 Atrium (Patio)
+building(rc(521, 434, 688, 479), 24);                                  // 2 Mirador
+building(MAP.miramar, 7.3);                                             // 3 Miramar (Mediterráneo)
+building(MAP.jardin, 8);                                              // 4 El Jardín (Abanico)
 building(MAP.spa, 5);                                                  // 7 Gym & Spa
 building(rc(670, 265, 705, 283), 4.6); building(rc(670, 335, 706, 354), 4.6); building(rc(670, 292, 706, 328), 4.6);   // living, library, recepción
 building(rc(621, 264, 663, 371), 5);                                   // bloque de Azul
@@ -100,8 +102,8 @@ for (const sp of SPACES) {
     if (!sp.ghost) m.add(new THREE.LineSegments(new THREE.EdgesGeometry(m.geometry, 20), new THREE.LineBasicMaterial({ color: 0x0f2a3a, transparent: true, opacity: .5 })));
   }
   if (sp.id === "esc") {                                                // base de azotea y piscina de la plataforma 4
-    prism(MAP.miramar.map(([x, y]) => [x, y]), 12.9, .1, std(0xd8d1c0));
-    prism(rc(380, 452, 402, 484), 13 + 1.5 + .35, .08, std(0x4fb0c8, { roughness: .2 }));
+    prism(MAP.miramar, ESC_ELEV - .1, .1, std(0xd8d1c0));
+    prism(rc(321, 446, 337, 470), ESC_ELEV + 3 * .35 + .35, .08, std(0x4fb0c8, { roughness: .2 }));
   }
   if (sp.id !== "garden") {                                             // rótulo
     const cv = document.createElement("canvas"); cv.width = 512; cv.height = 128; const g = cv.getContext("2d");
