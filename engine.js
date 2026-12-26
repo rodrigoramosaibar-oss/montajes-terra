@@ -75,14 +75,28 @@ JT.fixed = fromZones(JT.x, JT.y, JT_ZONES, [[380, 240], [400, 470], [560, 465], 
 /* Jara (restaurante): 29,6 × 20,2 m, redibujado del plano de distribución adjunto el 26/12/2026 (px del plano, 9,09 px/m).
    Fijos: columnas, buffet frío y caliente, reservado, barras en U y tabiques de servicio; las bancadas se retiran (Rodrigo). */
 const Q = { ox: 0, oy: 0, s: 9.09 };
-const jc = (cx, cy) => [cx / 5 + 400, cy / 5 + 590];                       /* recorte 5× de Jara, origen (400,590) */
-const jb = (k, x0, y0, x1, y1, name) => { const [a, b] = jc(x0, y0), [c, d] = jc(x1, y1); return { k, x0: a, y0: b, x1: c, y1: d, name }; };
-const jCol = ([cx, cy]) => { const [a, b] = jc(cx, cy); return { k: "col", x0: a - 2.3, y0: b - 2.3, x1: a + 2.3, y1: b + 2.3 }; };
-const JRM = mk({ ...Q, outline: rectPx(410.4, 598, 679, 782), items: [
-  jb("buffet", 1130, 100, 1305, 290, "Buffet frío"), jb("buffet", 1150, 835, 1350, 890, "Buffet caliente"),
-  jb("block", 330, 410, 490, 600, "Reservado"), jb("bar", 570, 425, 700, 585, "Barra"),
-  jb("service", 50, 715, 270, 955, "Servicio"), jb("service", 1340, 290, 1400, 715, "Servicio y aseos")
-].concat([[688, 170], [888, 170], [1158, 170], [415, 302], [582, 302], [688, 302], [888, 302], [1158, 302], [255, 437], [415, 437], [582, 437], [688, 437], [888, 437], [1158, 437], [888, 507], [255, 572], [415, 572], [582, 572], [688, 572], [888, 572], [255, 697], [582, 697], [888, 697], [1158, 697], [255, 833], [415, 833], [582, 833], [888, 833], [582, 897], [888, 890], [1158, 900]].map(jCol)) });
+/* plano interior de Jara (recorte 2×, 47,1 px/m, origen (20,20)); tabiques, barra, estaciones y buffets fijos; las bancadas no cuentan */
+const J2 = { ox: 20, oy: 20, s: 47.1 };
+const jb = (k, x0, y0, x1, y1, name) => ({ k, x0, y0, x1, y1, name });
+const jCol = ([cx, cy]) => ({ k: "col", x0: cx - 11, y0: cy - 11, x1: cx + 11, y1: cy + 11 });
+const JRM = mk({ ...J2, outline: [[20, 20], [1415, 20], [1415, 265], [1365, 265], [1365, 680], [1415, 680], [1415, 960], [255, 960], [255, 910], [20, 910]], items: [
+  jb("block", 305, 392, 468, 590, "Barra"),
+  jb("block", 553, 405, 690, 577, "Reservado"),
+  jb("block", 778, 405, 908, 577, "Reservado"),
+  jb("block", 132, 263, 245, 298, ""),
+  jb("block", 480, 263, 700, 298, ""),
+  jb("block", 868, 118, 908, 305, ""),
+  jb("block", 212, 405, 245, 578, ""),
+  jb("block", 175, 675, 330, 708, ""),
+  jb("block", 480, 675, 652, 708, ""),
+  jb("block", 790, 675, 910, 708, ""),
+  jb("block", 868, 700, 910, 915, ""),
+  jb("block", 1128, 262, 1365, 296, ""),
+  jb("block", 1128, 678, 1365, 708, ""),
+  jb("buffet", 1140, 70, 1357, 265, "Buffet frío"),
+  jb("buffet", 1155, 838, 1362, 885, "Buffet caliente"),
+  jb("service", 20, 708, 245, 910, "Servicio")
+].concat([[677, 143], [883, 143], [1163, 143], [677, 280], [883, 280], [1163, 280], [567, 280], [392, 280], [392, 420], [567, 420], [677, 420], [883, 420], [883, 492], [883, 560], [567, 560], [677, 560], [392, 560], [228, 420], [228, 560], [1163, 420], [228, 690], [567, 690], [883, 690], [1163, 690], [228, 832], [392, 832], [567, 832], [567, 897], [883, 832], [883, 890], [1163, 900]].map(jCol)) });
 /* Azul Lounge (cóctel bar): 9 × 17,4 m, del plano adjunto (recorte 5×, origen (520,270)): barra isla, dos escaleras, asiento fijo este y columnas */
 const ac = (cx, cy) => [cx / 5 + 520, cy / 5 + 270];
 const ab = (k, x0, y0, x1, y1, name) => { const [a, b] = ac(x0, y0), [c, d] = ac(x1, y1); return { k, x0: a, y0: b, x1: c, y1: d, name }; };
