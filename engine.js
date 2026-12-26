@@ -152,14 +152,15 @@ const GS = mk({ ...Q, outline: rectPx(346, 78, 572, 114) });
 const GI = mk({ ...Q, outline: rectPx(346, 250, 572, 282) });
 /* Paseo norte de la piscina (entre el Costa Club y la terraza de Terra) */
 const PN = mk({ ...R2, outline: [[130, 145], [1290, 145], [1290, 384], [510, 384], [510, 270], [250, 270], [250, 300], [130, 300]], holes: [{ k: "planter", pts: rect2(575, 238, 830, 296) }] });
-/* Jara Terrace: contorno curvo del plano (recorte 4×) + 3 plataformas rectangulares a la izquierda (según plano), donde caben más mesas.
-   Las plataformas están medidas a ojo sobre el plano (≈ 6 × 7 m): confirmar con Rodrigo. */
+/* Jara Terrace, rehecha del plano original (px del plano adjunto, 9,09 px/m): zona blanca junto a la fachada de Jara, con borde curvo a la izquierda,
+   palmeras y árboles existentes, y 3 plataformas rectangulares a la izquierda (en la franja de árboles) donde caben más mesas. */
 const crOpen = (P, n = 6) => { const o = []; for (let i = 0; i < P.length - 1; i++) { const p0 = P[Math.max(0, i - 1)], p1 = P[i], p2 = P[i + 1], p3 = P[Math.min(P.length - 1, i + 2)]; for (let k = 0; k < n; k++) { const t = k / n, t2 = t * t, t3 = t2 * t; o.push([0, 1].map(d => .5 * (2 * p1[d] + (-p0[d] + p2[d]) * t + (2 * p0[d] - 5 * p1[d] + 4 * p2[d] - p3[d]) * t2 + (-p0[d] + 3 * p1[d] - 3 * p2[d] + p3[d]) * t3))); } } o.push(P[P.length - 1]); return o; };
-const JTM = mk({ smooth: false, ox: 0, oy: 0, s: 50.6, outline: [
-  ...crOpen([[500, 45], [750, 45], [750, 725], [600, 740], [572, 765], [560, 810], [520, 850], [420, 865], [320, 855], [250, 820], [205, 806]]),
-  [200, 800], [46, 800], [46, 650], [172, 650], [172, 620], [46, 620], [46, 470], [172, 470], [172, 440], [46, 440], [46, 290], [300, 290],
-  ...crOpen([[330, 360], [395, 310], [430, 250], [455, 170], [462, 90], [500, 45]]).slice(0, -1)],
-  holes: [[380, 240, 40], [400, 470, 55], [560, 465, 50], [295, 635, 50], [490, 710, 50]].map(([a, b, r]) => ({ k: "tree", c: [a, b], r })) });
+const JTM = mk({ ...Q, smooth: false, outline: [
+  [406, 598], ...crOpen([[330, 598], [310, 610], [293, 625]], 5),
+  [232, 625], [232, 645], [283, 645], ...crOpen([[283, 645], [273, 657], [265, 668]], 4),
+  [224, 668], [224, 690], [264, 690], ...crOpen([[264, 690], [263, 712], [268, 730]], 4),
+  [222, 730], [222, 752], [282, 752], [340, 752], [384, 750], [406, 748]],
+  holes: [[342, 633, 8], [343, 676, 8], [368, 677, 8], [322, 707, 8], [357, 717, 8], [286, 706, 15], [265, 633, 9], [262, 672, 9], [262, 718, 10], [278, 738, 10]].map(([a, b, r]) => ({ k: "tree", c: [a, b], r })) });
 const OPEN = {
   tz: { ...TERRACE, base: { right: 0, left: 200, top: 605, bottom: 440 }, clear: { x0: 960, x1: 2350, y0: 620, y1: 1620 } },
   jt: { ...JTM, no: ["imperial"], base: NO_BASE, clear: whole(JTM.x, JTM.y) },
