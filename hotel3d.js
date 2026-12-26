@@ -12,6 +12,7 @@ const std = (color, o = {}) => new THREE.MeshStandardMaterial({ color, roughness
 /* Todo en puntos del plano «Hotel Map v4» (PDF 842×595; norte arriba). Escala: Terra mide 24,5 m = 75 pt → 1 pt = 0,327 m. */
 const K = 1 / 3.06;
 const rc = (x0, y0, x1, y1) => [[x0, y0], [x1, y0], [x1, y1], [x0, y1]];
+const P2 = (a, b, c, d) => rc(565 + (a - 1340) * .261, 371 + (b - 808) * .252, 565 + (c - 1340) * .261, 371 + (d - 808) * .252);   /* píxeles del plano P2 → puntos del Hotel Map */
 const C = { salon: 0x1f6f8b, rest: 0xc28a2c, ext: 0x5f9a6e, agua: 0x4fb0c8, pink: 0xc04a74 };
 // Plataformas de Escondido (planta 4 del edificio Mediterráneo, mitad oeste; barra y aseos al este, piscina al oeste). x en pt, aproximadas
 const ESC = [[390, 436, 414, 478], [362, 436, 390, 478], [340, 436, 362, 478], [320, 436, 340, 478], [305, 436, 320, 478]];
@@ -25,16 +26,24 @@ const SPACES = [
   { id: "s1", name: "Studio 1", group: "Salones", color: C.salon, room: "s1", parts: [{ poly: rc(716, 284, 752, 304), elev: 4.4, h: 2.25 }], area: "≈ 38 m²", alt: "2,25 m" },
   { id: "s2", name: "Studio 2", group: "Salones", color: C.salon, room: "s2", parts: [{ poly: rc(716, 304, 752, 322), elev: 4.4, h: 2.25 }], area: "≈ 26 m²", alt: "2,25 m" },
   { id: "tz", name: "Terraza Terra", group: "Exteriores", color: C.ext, room: "tz", parts: [{ poly: rc(477, 194, 549, 257), elev: 0, h: .35 }], area: "≈ 485 m² (lo fijo incluido)", alt: "al aire libre" },
-  { id: "pool", name: "Piscina", group: "Exteriores", color: C.agua, room: "pi", parts: [{ poly: rc(497, 306, 606, 332), elev: 0, h: .2 }], area: "≈ 300 m² de lámina", alt: "al aire libre", note: "Montajes alrededor de la piscina (el vaso no es montable)." },
+  { id: "pool", name: "Piscina", group: "Exteriores", color: C.agua, room: "pi", parts: [{ poly: rc(497, 306, 606, 332), elev: 0, h: .2 }], area: "≈ 350 m² útiles alrededor", alt: "al aire libre", note: "Montajes alrededor de la piscina (el vaso no es montable)." },
   { id: "garden", name: "Jardines", group: "Exteriores", color: C.ext, room: null, parts: [{ poly: MAP.garden, elev: 0, h: .08 }], area: "≈ 5.000 m² de exteriores", alt: "—", note: "Sin medidas de montaje todavía.", ghost: true },
-  { id: "jara", name: "Jara", group: "Restaurantes y bares", color: C.rest, room: "jr", parts: [{ poly: rc(565, 371, 663, 434), elev: 0, h: 4.5 }], area: "≈ 660 m² (huella en el plano)", alt: "pendiente", },
-  { id: "jarat", name: "Jara Terrace", group: "Restaurantes y bares", color: C.rest, room: "jt", parts: [{ poly: MAP.jaraTerrace, elev: 0, h: .5 }], area: "≈ 330 m²", alt: "al aire libre", note: "Borde curvo y árboles del plano; medidas estimadas." },
-  { id: "azul", name: "Azul Lounge", group: "Restaurantes y bares", color: C.rest, room: "az", parts: [{ poly: rc(634, 283, 663, 348), elev: 0, h: 4.2 }], area: "≈ 200 m² (huella en el plano)", alt: "pendiente", note: "Faltan las medidas del bar para poder montarlo." },
+  { id: "jara", name: "Jara", group: "Restaurantes y bares", color: C.rest, room: "jr", parts: [{ poly: rc(565, 371, 663, 434), elev: 0, h: 4.5 }], area: "≈ 510 m² útiles", alt: "interior" },
+  { id: "jarat", name: "Jara Terrace", group: "Restaurantes y bares", color: C.rest, room: "jt", parts: [{ poly: MAP.jaraTerrace, elev: 0, h: .5 }], area: "≈ 125 m² útiles", alt: "al aire libre", note: "Borde curvo y árboles del plano; medidas estimadas." },
+  { id: "azul", name: "Azul Lounge", group: "Azul y lounges", color: C.rest, room: "az", parts: [{ poly: rc(634, 283, 663, 348), elev: 0, h: 4.2 }], area: "≈ 100 m² útiles", alt: "interior" },
+  { id: "l1", name: "Lounge Bar 1", group: "Azul y lounges", color: C.rest, room: "l1", parts: [{ poly: P2(1565, 374, 1717, 438), elev: 0, h: 4 }], area: "≈ 56 m² útiles", alt: "interior" },
+  { id: "l2", name: "Lounge Bar 2", group: "Azul y lounges", color: C.rest, room: "l2", parts: [{ poly: P2(1609, 671, 1717, 711), elev: 0, h: 4 }], area: "≈ 28 m² útiles", alt: "interior" },
+  { id: "at", name: "Terraza de Azul", group: "Azul y lounges", color: C.ext, room: "at", parts: [{ poly: P2(1545, 445, 1605, 735), elev: 0, h: .3 }], area: "≈ 100 m² útiles", alt: "al aire libre" },
+  { id: "lv", name: "Living", group: "Lobby y patios", color: C.rest, room: "lv", parts: [{ poly: P2(1756, 375, 1891, 439), elev: 0, h: 4 }], area: "≈ 56 m² útiles", alt: "interior" },
+  { id: "lb", name: "Library", group: "Lobby y patios", color: C.rest, room: "lb", parts: [{ poly: P2(1756, 669, 1899, 729), elev: 0, h: 4 }], area: "≈ 53 m² útiles", alt: "interior" },
+  { id: "pc", name: "Patio interior", group: "Lobby y patios", color: C.ext, room: "pc", parts: [{ poly: P2(1722, 446, 1934, 656), elev: 0, h: .3 }], area: "≈ 210 m² útiles", alt: "al aire libre" },
+  { id: "ps", name: "Patio", group: "Lobby y patios", color: C.ext, room: "ps", parts: [{ poly: P2(1754, 740, 1896, 1064), elev: 0, h: .3 }], area: "≈ 260 m² útiles", alt: "al aire libre" },
+  { id: "pn", name: "Paseo norte piscina", group: "Exteriores", color: C.ext, room: "pn", parts: [{ poly: P2(965, 367, 1545, 492), elev: 0, h: .25 }], area: "≈ 350 m² útiles", alt: "al aire libre", extra: "Coffee break y cóctel" },
   { id: "costa", name: "Pool Bar Costa Club", group: "Restaurantes y bares", color: C.rest, room: null, parts: [{ poly: rc(490, 251, 528, 300), elev: 0, h: 3.6 }], area: "≈ 200 m² (huella en el plano)", alt: "pendiente", note: "Faltan las medidas para poder montarlo." },
   { id: "esc", name: "Escondido Rooftop", group: "Restaurantes y bares", color: C.pink, room: "esc", parts: ESC.map((r, i) => ({ poly: rc(...r), elev: ESC_ELEV + i * .35, h: .35 })), area: "≈ 450 m² en 5 plataformas", alt: "planta 4 de Mediterráneo", extra: "Plano: 116 pax lounge · 128–164 pax ceremonia", note: "Montaje por plataformas pendiente (plantas 1 a 5 y capacidades ya recibidas)." }
 ];
 for (const sp of SPACES) { const xs = sp.parts.flatMap(p => p.poly.map(q => q[0])), ys = sp.parts.flatMap(p => p.poly.map(q => q[1])); sp.bbox = [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)]; sp.elev = Math.min(...sp.parts.map(p => p.elev)); sp.h = Math.max(...sp.parts.map(p => p.elev + p.h)) - sp.elev; }
-const GROUPS = ["Salones", "Exteriores", "Restaurantes y bares"];
+const GROUPS = ["Salones", "Exteriores", "Restaurantes y bares", "Azul y lounges", "Lobby y patios"];
 
 /* ---------- escena ---------- */
 const canvas = $("hotelCanvas"), stage = canvas.parentElement;

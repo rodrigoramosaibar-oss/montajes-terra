@@ -17,6 +17,7 @@ const ICONS = {
   escuela: '<path d="M3 9h12M19 9h12M3 19h12M19 19h12" stroke-width="3"/><g stroke="none"><circle cx="6" cy="14" r="1.8"/><circle cx="12" cy="14" r="1.8"/><circle cx="22" cy="14" r="1.8"/><circle cx="28" cy="14" r="1.8"/></g>',
   u: '<path d="M27 4H8v18h19" fill="none" stroke-width="4"/>',
   imperial: '<rect x="5" y="9" width="24" height="8"/><g stroke="none"><circle cx="9" cy="4" r="2"/><circle cx="17" cy="4" r="2"/><circle cx="25" cy="4" r="2"/><circle cx="9" cy="22" r="2"/><circle cx="17" cy="22" r="2"/><circle cx="25" cy="22" r="2"/></g>',
+  coffee: '<path d="M7 10h14v7a5 5 0 0 1-5 5h-4a5 5 0 0 1-5-5zM21 12h3a3 3 0 0 1 0 6h-3M10 4v3M14 4v3" fill="none" stroke-width="2.4"/>',
   coctel: '<g stroke="none"><circle cx="7" cy="7" r="3"/><circle cx="24" cy="6" r="3"/><circle cx="16" cy="14" r="3"/><circle cx="8" cy="21" r="3"/><circle cx="27" cy="19" r="3"/></g>'
 };
 const cfg = () => ({ room: S.room, setup: S.setup, front: S.front, extras: S.extras, headPax: S.headPax, cabPax: S.cabPax, p180: S.p180, p200: S.p200, wide: S.wide, drinks: S.drinks, chair: S.chair, service: S.service, stageW: S.stageW, stageD: S.stageD, danceW: S.danceW, danceD: S.danceD });
@@ -144,19 +145,61 @@ function terraceLayer() {
   return g + txt(x / 2, -70, `Terraza   ≈ ${metres(x)} × ${metres(y)} m`, 64, "#14302a", 'font-weight="800"');
 }
 const OPEN_NOTE = {
-  jt: "Borde curvo de la jardinera y árboles tomados del plano de la terraza (±1 m). Validar en sala.",
+  lv: "Sala de estar junto a recepción (≈ 10,7 × 5,1 m del plano). El mobiliario actual es del hotel: hay que retirarlo para montar. Validar en sala.",
+  lb: "Biblioteca junto al patio interior (≈ 11,3 × 4,7 m del plano). Mobiliario y estanterías por confirmar. Validar en sala.",
+  l1: "Lounge Bar 1, con piano a la izquierda (no se mueve). Medidas del plano (±1 m); la barra no se ve en el plano.",
+  l2: "Lounge Bar 2, pequeño, entre Azul y el acceso a escaleras. Medidas del plano (±1 m).",
+  at: "Terraza de Azul, entre el cóctel bar y la piscina; las cinco pantallas del borde están leídas del plano. Exterior: plan de lluvia por confirmar.",
+  pc: "Patio interior con su piscina pequeña y la galería que lo rodea (se supone abierta). Medidas del plano (±1 m).",
+  ps: "Patio de los parterres orgánicos, junto a Jara y la sala de servicio. Los cuatro parterres tienen la forma del plano. Exterior: plan de lluvia por confirmar.",
+  pn: "Paseo ancho al norte de la piscina, entre el Costa Club y la terraza de Terra, con un parterre. Ideal para coffee break o cóctel. Medidas del plano (±1 m): confirmar los límites con Rodrigo.",
+  jt: "Borde curvo de la jardinera y cinco árboles tomados del plano de la terraza (±1 m). Validar en sala.",
   jr: "Columnas, tabiques de servicio y estaciones de buffet fijos, leídos del plano (±1 m, sin cotas). Las bancadas no se cuentan: se retiran. Validar en sala.",
-  az: "Barra isla, escaleras, columnas y asiento fijo leídos del plano de distribución (±1 m). Validar en sala.",
+  az: "Barra isla, escaleras, columnas y asiento fijo leídos del plano de distribución (±1 m). Los dos lounges y la terraza de Azul son espacios aparte. Validar en sala.",
   pi: "Entorno de la piscina: el vaso no es montable y se deja 1 m libre junto al agua. Tumbonas y camas se retiran. Medidas leídas del plano (±1 m). Exterior: plan de lluvia por confirmar.",
   esc: "Cinco plataformas dibujadas del plano de plataformas, sin cotas (escala estimada). Los aforos del plano (116 cóctel, 128 y 164 ceremonia) son orientativos, no una norma."
 };
+/* Dibujo limpio de los espacios abiertos: contorno real (con curvas), huecos con su forma y pocos elementos fijos */
+const smoothPath = pts => { /* Catmull-Rom cerrada → Bézier */
+  const n = pts.length; let d = `M${pts[0][0]} ${pts[0][1]}`;
+  for (let i = 0; i < n; i++) {
+    const p0 = pts[(i - 1 + n) % n], p1 = pts[i], p2 = pts[(i + 1) % n], p3 = pts[(i + 2) % n];
+    d += `C${(p1[0] + (p2[0] - p0[0]) / 6).toFixed(0)} ${(p1[1] + (p2[1] - p0[1]) / 6).toFixed(0)} ${(p2[0] - (p3[0] - p1[0]) / 6).toFixed(0)} ${(p2[1] - (p3[1] - p1[1]) / 6).toFixed(0)} ${p2[0]} ${p2[1]}`;
+  }
+  return d + "Z";
+};
+const polyPath = pts => "M" + pts.map(p => p.join(" ")).join("L") + "Z";
+const HOLE_STYLE = { planter: ["#d4e0c8", "#8a9a7c"], tree: ["#b9cfa4", "#6f8a4a"], pool: ["#aee0f4", "#5aa9cf"], piano: ["#e4ddcc", "#a59d88"], bar: ["#d8c59c", "#9a7f3f"], void: ["#cfd6d2", "none"] };
+const centroid = pts => [pts.reduce((s, p) => s + p[0], 0) / pts.length, pts.reduce((s, p) => s + p[1], 0) / pts.length];
+function shapedLayer(room) {
+  const T = OPEN[room], D = T.draw, x = T.x, y = T.y, smooth = D.smooth;
+  let g = `<path d="${smooth ? smoothPath(D.outline) : polyPath(D.outline)}" fill="#faf8f1"/><path d="${smooth ? smoothPath(D.outline) : polyPath(D.outline)}" fill="url(#grid)"/>`;
+  for (const h of D.holes) {
+    const [fill, stroke] = HOLE_STYLE[h.k] || HOLE_STYLE.void, c = centroid(h.pts);
+    g += `<path d="${h.k === "tree" || h.curve ? smoothPath(h.pts) : polyPath(h.pts)}" fill="${fill}" stroke="${stroke}" stroke-width="${stroke === "none" ? 0 : 10}" stroke-linejoin="round"/>`;
+    if (h.k === "tree") g += `<circle cx="${c[0].toFixed(0)}" cy="${c[1].toFixed(0)}" r="22" fill="#8a6b45"/>`;
+    if (h.name && h.pts.length) g += txt(c[0], c[1], h.name, 32, "#3d4a3a", 'font-weight="700"');
+  }
+  for (const o of D.items) {
+    const w = o.x1 - o.x0, hh = o.y1 - o.y0;
+    if (o.k === "col") { g += `<rect x="${o.x0}" y="${o.y0}" width="${w}" height="${hh}" rx="6" fill="#9aa6a1"/>`; continue; }
+    const fill = { buffet: "#ecd7b0", service: "#e0dccd", bar: "#d8c59c", stairs: "#e4e1d6", block: "#e0dccd" }[o.k] || "#e0dccd";
+    g += `<rect x="${o.x0}" y="${o.y0}" width="${w}" height="${hh}" rx="10" fill="${fill}" stroke="#a89f86" stroke-width="6"/>`;
+    if (o.k === "stairs") { const n = 5, st = hh / n; for (let i = 1; i < n; i++) g += `<path d="M${o.x0} ${o.y0 + i * st}H${o.x1}" stroke="#bdb8a6" stroke-width="5"/>`; }
+    const lbl = o.name || { buffet: "Buffet", service: "Servicio", bar: "Barra", block: "Zona fija" }[o.k];
+    if (lbl && Math.min(w, hh) > 110) g += txt((o.x0 + o.x1) / 2, (o.y0 + o.y1) / 2, lbl, 30, "#4a3f22", 'font-weight="700"');
+  }
+  g += `<path d="${smooth ? smoothPath(D.outline) : polyPath(D.outline)}" fill="none" stroke="#14302a" stroke-width="12" stroke-linejoin="round"/>`;
+  return g + txt(x / 2, -60, `${ROOMS[room]}   ≈ ${metres(x)} × ${metres(y)} m   ·   ${Math.round(netArea(room))} m² útiles`, Math.max(34, x / 48), "#14302a", 'font-weight="800"');
+}
 function openLayer(room) {
   const T = OPEN[room], x = T.x, y = T.y;
+  if (T.draw) return shapedLayer(room);
   let g = `<rect width="${x}" height="${y}" fill="#faf8f1"/><rect width="${x}" height="${y}" fill="url(#grid)"/>`;
   for (const o of T.fixed) {
-    const fill = { void: "#cfd6d2", service: "#d9d2c0", bar: "#c9b48a", planter: "#cfdcc4", col: "#6b7a74", block: "#d9d2c0", banquette: "#cdbf9c", bench: "#d9d2c0", buffet: "#e3c9a0", stairs: "#dcd8cc", pool: "#a9dff5" }[o.k] || "#cfd6d2";
-    g += `<rect x="${o.x0}" y="${o.y0}" width="${o.x1 - o.x0}" height="${o.y1 - o.y0}" fill="${fill}"${o.k === "void" ? ' opacity=".85"' : ""}/>`;
-    if (o.k === "stairs") { const n = 5, h = (o.y1 - o.y0) / n; for (let i = 1; i < n; i++) g += `<path d="M${o.x0} ${o.y0 + i * h}H${o.x1}" stroke="#a9a595" stroke-width="6"/>`; }
+    const fill = { void: "#cfd6d2", service: "#e0dccd", bar: "#d8c59c", planter: "#d4e0c8", col: "#9aa6a1", block: "#e0dccd", buffet: "#ecd7b0", stairs: "#e4e1d6", pool: "#aee0f4" }[o.k] || "#cfd6d2";
+    g += `<rect x="${o.x0}" y="${o.y0}" width="${o.x1 - o.x0}" height="${o.y1 - o.y0}" rx="${o.k === "col" ? 6 : 0}" fill="${fill}"${o.k === "void" ? ' opacity=".85"' : ""}/>`;
+    if (o.k === "stairs") { const n = 5, h = (o.y1 - o.y0) / n; for (let i = 1; i < n; i++) g += `<path d="M${o.x0} ${o.y0 + i * h}H${o.x1}" stroke="#bdb8a6" stroke-width="5"/>`; }
     if (o.k === "pool") g += `<rect x="${o.x0}" y="${o.y0}" width="${o.x1 - o.x0}" height="${o.y1 - o.y0}" fill="none" stroke="#5aa9cf" stroke-width="8"/>`;
   }
   const LBL = { bar: "Barra", service: "Servicio", buffet: "Buffet", block: "Zona fija" };
@@ -164,7 +207,7 @@ function openLayer(room) {
   const big = T.fixed.filter(o => o.k === "pool").sort((p, q) => (q.x1 - q.x0) * (q.y1 - q.y0) - (p.x1 - p.x0) * (p.y1 - p.y0))[0];
   if (big) g += txt((big.x0 + big.x1) / 2, (big.y0 + big.y1) / 2, "Vaso de la piscina (no montable)", 44, "#1d5d80", 'font-weight="700"');
   g += `<rect width="${x}" height="${y}" fill="none" stroke="#14302a" stroke-width="10"/>`;
-  return g + txt(x / 2, -60, `${ROOMS[room]}   ≈ ${metres(x)} × ${metres(y)} m   (gris: no utilizable)`, Math.max(34, x / 55), "#14302a", 'font-weight="800"');
+  return g + txt(x / 2, -60, `${ROOMS[room]}   ≈ ${metres(x)} × ${metres(y)} m   ·   ${Math.round(netArea(room))} m² útiles`, Math.max(34, x / 55), "#14302a", 'font-weight="800"');
 }
 function roomLayer(room) {
   const inRoom = k => room.includes(k);
@@ -232,7 +275,8 @@ function checks() {
 }
 
 /* ---------- alternativas cuando sale rojo ---------- */
-const RELATED = { gala: ["imperial"], cabaret: ["gala"], teatro: [], escuela: ["teatro"], u: ["escuela"], imperial: ["gala"], coctel: [] };
+const stand = s => s === "coctel" || s === "coffee";
+const RELATED = { gala: ["imperial"], cabaret: ["gala"], teatro: [], escuela: ["teatro"], u: ["escuela"], imperial: ["gala"], coctel: ["coffee"], coffee: ["coctel"] };
 function alternatives() {
   const find = (setups, key) => {
     const out = [];
@@ -240,13 +284,13 @@ function alternatives() {
       if (out.length === 2 || (r === S.room && s === S.setup)) continue;
       const c = cfgFor(r, s);
       if (capacity(c)[key] < S.pax) continue;
-      if (s !== "coctel" && seated(build(c, S.pax, false)) < S.pax && seated(build(c, S.pax, true)) < S.pax) continue;
+      if (!stand(s) && seated(build(c, S.pax, false)) < S.pax && seated(build(c, S.pax, true)) < S.pax) continue;
       out.push([r, s]);
     }
     return out;
   };
   let list = [], tone = "verde";
-  for (const [setups, key, t] of [[[S.setup], "opt", "verde"], [RELATED[S.setup], "opt", "verde"], [[S.setup], "max", "ámbar"], [RELATED[S.setup], "max", "ámbar"], [S.setup === "coctel" ? [] : ["coctel"], "opt", "verde"]]) {
+  for (const [setups, key, t] of [[[S.setup], "opt", "verde"], [RELATED[S.setup], "opt", "verde"], [[S.setup], "max", "ámbar"], [RELATED[S.setup], "max", "ámbar"], [stand(S.setup) ? [] : ["coctel"], "opt", "verde"]]) {
     list = find(setups, key); tone = t; if (list.length) break;
   }
   if (!list.length) return `<p class="alt">No hay alternativa para ${S.pax} pax. Habla con F&amp;B.</p>`;
@@ -279,7 +323,7 @@ function keepStage() {
   items.push(...(S.stage || []).map(it => JSON.parse(JSON.stringify(it))));
 }
 
-function regen() { if (S.blank) { items = S.manual = S.manual || []; return; } S.manual = null; selected = null; items = build(cfg(), S.pax, false); if (seated(items) < Math.min(S.pax, capacity(cfg()).max) && S.setup !== "coctel") { const t = build(cfg(), S.pax, true); if (seated(t) > seated(items)) items = t; } keepStage(); }
+function regen() { if (S.blank) { items = S.manual = S.manual || []; return; } S.manual = null; selected = null; items = build(cfg(), S.pax, false); if (seated(items) < Math.min(S.pax, capacity(cfg()).max) && !stand(S.setup)) { const t = build(cfg(), S.pax, true); if (seated(t) > seated(items)) items = t; } keepStage(); }
 
 function planSVG(flags, sel) {
   const green = { n: STOCK[S.chair] };
@@ -306,7 +350,7 @@ function refresh() { refresh0(); if (window.App && App.onRefresh) App.onRefresh(
 function refresh0() {
   const cap = capacity(cfg()), c = count(items, S.chair), chk = checks();
   const headPax = items.filter(i => i.head).reduce((s, i) => s + i.seats.length, 0);
-  const placed = S.setup === "coctel" ? S.pax : seated(items);
+  const placed = stand(S.setup) ? S.pax : seated(items);
   document.querySelectorAll("#rooms button, #studios button, #terrace button, #venues button").forEach(b => b.setAttribute("aria-pressed", !isTerra(b.dataset.k) || !isTerra(S.room) ? S.room === b.dataset.k : S.room.includes(b.dataset.k)));
   document.querySelectorAll("#setups button").forEach(b => { b.setAttribute("aria-pressed", !S.blank && b.dataset.k === S.setup); b.disabled = notOn(S.room, b.dataset.k); });
   document.querySelectorAll("#extras button").forEach(b => { b.setAttribute("aria-pressed", !!S.extras[b.dataset.k]); b.hidden = b.dataset.k === "head" && S.setup === "imperial" && !S.blank; });
@@ -342,12 +386,12 @@ function refresh0() {
   const notes = [];
   if (S.pax > cap.max) notes.push(`El máximo para este montaje es ${cap.max}. No ofrecer.`);
   else if (level === 1) notes.push(`Supera el óptimo (${cap.opt}). Consultar con F&B antes de confirmar.`);
-  if (S.setup !== "coctel" && placed < S.pax) {
+  if (!stand(S.setup) && placed < S.pax) {
     level = Math.max(level, S.manual ? 1 : 2);
     notes.push(S.manual ? `Faltan ${S.pax - placed} por sentar.` : `En el plano caben ${placed} de ${S.pax}.`);
   }
-  if (S.setup !== "coctel" && placed > cap.opt) level = Math.max(level, placed > cap.max ? 2 : 1);
-  if (S.setup !== "coctel" && S.manual && placed > S.pax) notes.push(`Hay ${placed - S.pax} sillas de más.`);
+  if (!stand(S.setup) && placed > cap.opt) level = Math.max(level, placed > cap.max ? 2 : 1);
+  if (!stand(S.setup) && S.manual && placed > S.pax) notes.push(`Hay ${placed - S.pax} sillas de más.`);
   const over = c.r180 > STOCK.r180 || c.r200 > STOCK.r200 || c.board > STOCK.board || c.cocktail > STOCK.cocktail || c.white > STOCK.white || c.green > STOCK.green;
   if (over) { level = 2; notes.push("Falta mobiliario en el almacén (ver tabla)."); }
   if (c.white > 0 && c.green > 0) { if (["gala", "cabaret"].includes(S.setup)) level = Math.max(level, 1); notes.push(`Se mezclan sillas: ${c.green} ${c.green === 1 ? "verde" : "verdes"} y ${c.white} ${c.white === 1 ? "blanca" : "blancas"}.`); }
@@ -362,7 +406,7 @@ function refresh0() {
     const f = frame(S.room, S.front);
     if (S.extras[k] && (w * 100 > f.W || d * 100 > f.D)) { level = 2; notes.push(`${label} de ${String(w).replace(".", ",")} × ${String(d).replace(".", ",")} m no cabe en la sala.`); }
   }
-  if (S.setup === "coctel") notes.push("Sin aforo de licencia cargado: confirmarlo antes de vender.");
+  if (stand(S.setup)) notes.push("Sin aforo de licencia cargado: confirmarlo antes de vender.");
   if (!notes.length) notes.push("Cumple separaciones y hay mobiliario suficiente.");
   const L = [["ok", "Se puede ofrecer", "Puedes proponerlo al cliente.", "M5 12.5l4.5 4.5L19 7.5"],
     ["warn", "Consultar con F&B", "No lo confirmes sin hablar con F&B.", "M12 5v9M12 18.5v.5"],
@@ -374,7 +418,7 @@ function refresh0() {
     + `<div class="num"><em>${S.pax}</em><span>pax</span><small>Verde hasta ${cap.opt}<br>Máximo ${cap.max}</small></div>`;
   $("status").querySelectorAll("[data-alt]").forEach(b => b.onclick = () => { const [room, setup] = b.dataset.alt.split("|"), pax = S.pax, extras = { ...S.extras }; goRoom(room); apply(() => { Object.assign(S, { blank: false, setup, pax, extras }, PER[S.chair]); }); });
 
-  $("syncPax").hidden = S.setup === "coctel" || !S.manual || placed === S.pax || !placed;
+  $("syncPax").hidden = stand(S.setup) || !S.manual || placed === S.pax || !placed;
   $("syncPax").textContent = `Dejarlo en ${placed} comensales`;
 
     }
@@ -388,10 +432,12 @@ function refresh0() {
     escuela: ["Lados del pasillo simétricos (se redondea hacia arriba)", "3 pax por tablero", "150 cm entre filas (mínimo 135)", "Pasillos de 120 cm"],
     u: ["3 pax por tablero, 1 extra en cada esquina del fondo", "Sillas solo por fuera"],
     imperial: ["60 cm por comensal", S.wide === 4 ? "4 tableros de ancho, con cabeceras" : "2 tableros de ancho, sin cabeceras"],
-    coctel: ["Óptimo 1,2 m² por persona, máximo 1 m²", "Una mesa por cada 12 personas (tope 25)"]
+    coctel: ["Óptimo 1,2 m² por persona, máximo 1 m²", "Una mesa por cada 12 personas (tope 25)"],
+    coffee: ["De pie junto al buffet: óptimo 1,5 m² por persona, máximo 1,1 m²", "Una mesa alta por cada 16 personas (tope 25)", "Añade buffet y estaciones de café desde «Extras»"]
   };
   if (isOpen(S.room) && !isTerrace(S.room)) Object.assign(R, {
-    coctel: [`Superficie útil ≈ ${Math.round(netArea(S.room))} m² (sin lo no utilizable)`, "Óptimo 1,2 m² por persona, máximo 1 m²", "Una mesa por cada 12 personas (tope 25)"]
+    coctel: [`Superficie útil ≈ ${Math.round(netArea(S.room))} m² (sin lo no utilizable)`, "Óptimo 1,2 m² por persona, máximo 1 m²", "Una mesa por cada 12 personas (tope 25)"],
+    coffee: [`Superficie útil ≈ ${Math.round(netArea(S.room))} m² (sin lo no utilizable)`, "De pie junto al buffet: óptimo 1,5 m² por persona, máximo 1,1 m²", "Una mesa alta por cada 16 personas (tope 25)", "Añade buffet y estaciones de café desde «Extras»"]
   });
   if (isTerrace(S.room)) Object.assign(R, {
     coctel: [`Superficie útil ≈ ${Math.round(netArea("tz"))} m² (sin lo fijo)`, "Óptimo 1,2 m² por persona, máximo 1 m²", "Una mesa por cada 12 personas (tope 25)"],
@@ -466,11 +512,16 @@ for (const k of ["3", "2", "1"]) {
   b.onclick = () => { goRoom("tz"); drawOpts(); refresh(); };
   $("terrace").appendChild(b);
 }
-for (const k of ["jr", "jt", "az", "esc", "pi"]) {
-  const b = document.createElement("button"); b.dataset.k = k;
-  b.innerHTML = `${ROOMS[k].replace(" (restaurante)", "")}<small>≈ ${Math.round(netArea(k))} m² útiles</small>`;
-  b.onclick = () => { goRoom(k); drawOpts(); refresh(); };
-  $("venues").appendChild(b);
+const VENUES = [["Restaurantes", ["jr", "jt", "esc"]], ["Azul", ["az", "l1", "l2", "at"]], ["Lobby y patios", ["lv", "lb", "pc", "ps"]], ["Piscina", ["pi", "pn"]]];
+for (const [title, keys] of VENUES) {
+  const h = document.createElement("h3"); h.className = "grp"; h.textContent = title; $("venues").appendChild(h);
+  const box = document.createElement("div"); box.className = "rooms studios"; $("venues").appendChild(box);
+  for (const k of keys) {
+    const b = document.createElement("button"); b.dataset.k = k;
+    b.innerHTML = `${ROOMS[k].replace(" (restaurante)", "")}<small>≈ ${Math.round(netArea(k))} m² útiles</small>`;
+    b.onclick = () => { goRoom(k); drawOpts(); refresh(); };
+    box.appendChild(b);
+  }
 }
 for (const k of Object.keys(STUDIOS)) {
   const b = document.createElement("button"); b.dataset.k = k;
@@ -504,7 +555,7 @@ function drawOpts() {
   let h = "";
   const nums = (a, b) => Array.from({ length: b - a + 1 }, (_, i) => [a + i, a + i]);
   if (!S.blank && S.setup === "gala" && ROUND_ROOM[S.room]) h += pick("service", "Uso", [["meal", "Con comida o cena"], ["meeting", "Reunión, sin comida"]], S.service || "meal");
-  if (S.blank || S.setup !== "coctel") h += pick("chair", "Silla", [["green", "Verde, 54 × 50 (245)"], ["white", "Blanca, 41 × 37 (183)"]], S.chair);
+  if (S.blank || !stand(S.setup)) h += pick("chair", "Silla", [["green", "Verde, 54 × 50 (245)"], ["white", "Blanca, 41 × 37 (183)"]], S.chair);
   if (!S.blank && S.setup === "gala") h += pick("p180", "Pax en redonda de 180", nums(8, 12), S.p180) + pick("p200", "Pax en redonda de 200", nums(10, 14), S.p200);
   if (!S.blank && S.setup === "cabaret") h += pick("cabPax", "Pax por mesa", [[6, 6], [7, 7], [8, 8]], S.cabPax);
   if (!S.blank && S.setup === "imperial") h += pick("wide", "Ancho", [[2, "2 tableros, sin cabecera"], [4, "4 tableros, con cabeceras"]], S.wide);
@@ -617,7 +668,7 @@ $("add").onchange = e => {
 
 /* ---------- tabla de aforos ---------- */
 function drawCaps() {
-  const keys = ["1", "2", "3", "12", "23", "123", "s1", "s2", "s3", "tz", "jr", "jt", "az", "esc", "pi"];
+  const keys = ["1", "2", "3", "12", "23", "123", "s1", "s2", "s3", "tz", "jr", "jt", "esc", "az", "l1", "l2", "at", "lv", "lb", "pc", "ps", "pi", "pn"];
   let h = `<thead><tr><th>Montaje</th>${keys.map(k => `<th>${ROOMS[k]}</th>`).join("")}</tr></thead><tbody>`;
   for (const [s, name] of Object.entries(SETUPS)) {
     h += `<tr><th scope="row">${name}</th>` + keys.map(k => {

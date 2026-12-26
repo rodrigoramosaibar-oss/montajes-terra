@@ -5,7 +5,8 @@ const ROOMS = {
   "1": "Terra 1", "2": "Terra 2", "3": "Terra 3",
   "12": "Terra 1 + 2", "23": "Terra 2 + 3", "123": "Terra 1 + 2 + 3",
   s1: "Studio 1", s2: "Studio 2", s3: "Studio 3", tz: "Terraza",
-  jr: "Jara (restaurante)", jt: "Jara Terrace", az: "Azul Lounge", esc: "Escondido Rooftop", pi: "Piscina"
+  jr: "Jara (restaurante)", jt: "Jara Terrace", az: "Azul Lounge", esc: "Escondido Rooftop", pi: "Piscina",
+  lv: "Living", lb: "Library", l1: "Lounge Bar 1", l2: "Lounge Bar 2", at: "Terraza de Azul", pc: "Patio interior", ps: "Patio", pn: "Paseo norte de la piscina"
 };
 /* Terraza contigua a Terra 3 (su pared derecha). cm, estimados a escala sobre el plano del hotel (±1 m). */
 const TERRACE = { x: 2350, y: 2070, fixed: [
@@ -33,6 +34,33 @@ function fromZones(x, y, zones, fixed) { /* lo que no cae en ninguna zona útil 
   open.forEach(o => out.push(o));
   return out.map(o => ({ k: "void", x0: o.a * c, x1: Math.min(o.b * c, x), y0: o.j0 * c, y1: Math.min(o.j1 * c, y) })).concat(fixed || []);
 }
+/* Espacios de forma libre: contorno útil y huecos (macetas, árboles, vasos, barras…) como polígonos en píxeles del plano.
+   mk() los pasa a cm, fija el origen en la esquina del contorno y rasteriza lo no útil a bloques "void" para el motor;
+   draw guarda las formas reales para dibujar el plano 2D y el 3D con sus curvas. */
+const inPoly = (x, y, P) => { let c = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) { const [xi, yi] = P[i], [xj, yj] = P[j]; if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) c = !c; } return c; };
+const circPx = (c, r, n = 16) => Array.from({ length: n }, (_, i) => [c[0] + r * Math.cos(2 * Math.PI * i / n), c[1] + r * Math.sin(2 * Math.PI * i / n)]);
+const rectPx = (a, b, c, d) => [[a, b], [c, b], [c, d], [a, d]];
+function fromMask(x, y, usable, extra) {
+  const c = 25, nx = Math.ceil(x / c), ny = Math.ceil(y / c), out = []; let open = [];
+  for (let j = 0; j < ny; j++) {
+    const runs = []; let s = -1;
+    for (let i = 0; i <= nx; i++) { const v = i < nx && !usable((i + .5) * c, (j + .5) * c); if (v && s < 0) s = i; if (!v && s >= 0) { runs.push([s, i]); s = -1; } }
+    const next = [];
+    for (const [a, b] of runs) { const m = open.find(o => o.a === a && o.b === b && !o.used); if (m) { m.used = true; m.j1 = j + 1; next.push(m); } else next.push({ a, b, j0: j, j1: j + 1 }); }
+    open.filter(o => !o.used).forEach(o => out.push(o)); open = next; open.forEach(o => o.used = false);
+  }
+  open.forEach(o => out.push(o));
+  return out.map(o => ({ k: "void", x0: o.a * c, x1: Math.min(o.b * c, x), y0: o.j0 * c, y1: Math.min(o.j1 * c, y) })).concat(extra || []);
+}
+function mk({ ox, oy, s, outline, holes = [], items = [], label, smooth }) {
+  const cvp = ([a, b]) => [(a - ox) / s * 100, (b - oy) / s * 100], O = outline.map(cvp);
+  const mx = Math.min(...O.map(p => p[0])), my = Math.min(...O.map(p => p[1])), sh = p => [Math.round(p[0] - mx), Math.round(p[1] - my)];
+  const out = O.map(sh), x = Math.max(...out.map(p => p[0])), y = Math.max(...out.map(p => p[1]));
+  const hs = holes.map(h => ({ k: h.k, name: h.name, curve: h.curve, pts: (h.c ? circPx(h.c, h.r) : h.pts).map(cvp).map(sh) }));
+  const its = items.map(i => { const [a, b] = sh(cvp([i.x0, i.y0])), [c, d] = sh(cvp([i.x1, i.y1])); return { k: i.k, name: i.name, x0: a, y0: b, x1: c, y1: d }; });
+  const fixed = fromMask(x, y, (px, py) => inPoly(px, py, out) && !hs.some(h => inPoly(px, py, h.pts)), its);
+  return { x, y, fixed, draw: { outline: out, holes: hs, items: its, label, smooth } };
+}
 const NO_BASE = { right: 0, left: 0, top: 0, bottom: 0 };
 const whole = (x, y) => ({ x0: 0, x1: x, y0: 0, y1: y });
 /* Detalle levantado de la imagen del plano de distribución P2 (12,65 px/m). cv() pasa píxeles de recorte a cm. */
@@ -44,28 +72,27 @@ const jtF = cv(175, 45, 50.6), jtZ = cvz(175, 45, 50.6);
 const JT_ZONES = [jtZ(480, 45, 750, 230), jtZ(400, 230, 750, 330), jtZ(300, 330, 750, 430), jtZ(200, 430, 750, 560), jtZ(180, 560, 750, 720), jtZ(250, 720, 750, 850)];
 const JT = { x: 1136, y: 1610 };
 JT.fixed = fromZones(JT.x, JT.y, JT_ZONES, [[380, 240], [400, 470], [560, 465], [295, 635], [490, 710]].map(([x, y]) => jtF("planter", x - 55, y - 55, x + 55, y + 55)));
-/* Jara (restaurante): interior 29,6 × 20,2 m con columnas, bancadas, buffets y servicio */
-const jF = cv(70, 62, 37.95);
-const JR = { x: 2965, y: 2022, fixed: [
-  jF("buffet", 975, 110, 1125, 285), jF("buffet", 985, 725, 1150, 765),
-  jF("service", 65, 620, 258, 800), jF("service", 1155, 262, 1200, 830)
-].concat(cols(jF, [[600, 168], [768, 168], [990, 168], [373, 278], [512, 278], [600, 278], [768, 278], [990, 278], [240, 388], [373, 388], [512, 388], [600, 388], [768, 388], [990, 390], [1195, 390], [768, 448], [240, 503], [373, 503], [512, 503], [600, 503], [768, 503], [1195, 503], [240, 608], [512, 608], [768, 608], [990, 608], [1195, 608], [240, 720], [373, 720], [512, 720], [768, 720], [1195, 720], [512, 775], [768, 768], [990, 775]], 12)) };
-/* Azul Lounge (cocktail bar): 8,8 × 17,4 m con barra isla, escaleras y asiento fijo del lado este */
-const aF = cv(65, 90, 50.6);
-const AZ = { x: 880, y: 1740, fixed: [
-  aF("bar", 125, 370, 365, 695), aF("stairs", 235, 105, 350, 175), aF("stairs", 235, 885, 350, 960), aF("bench", 440, 395, 505, 670)
-].concat(cols(aF, [[65, 95], [230, 95], [350, 95], [510, 95], [65, 380], [215, 380], [65, 680], [215, 680], [65, 960], [230, 960], [350, 960], [510, 960], [510, 240], [510, 385], [510, 530], [510, 680], [510, 825]], 13)) };
-/* Piscina y su entorno: vaso, piscinas pequeñas, jardineras y escaleras; las tumbonas son mobiliario móvil */
-const pF = cv(60, 105, 25.3);
-const PI = { x: 3715, y: 2115, fixed: [
-  pF("void", 88 - 25.3, 205 - 25.3, 972 + 25.3, 400 + 25.3), pF("void", 640 - 25.3, 130 - 25.3, 750 + 25.3, 200 + 25.3), pF("void", 795 - 25.3, 130 - 25.3, 905 + 25.3, 200 + 25.3),
-  pF("pool", 88, 205, 972, 375), pF("pool", 88, 375, 312, 400), pF("pool", 605, 375, 972, 400),
-  pF("pool", 640, 130, 750, 200), pF("pool", 795, 130, 905, 200),
-  pF("planter", 600, 125, 635, 200), pF("planter", 755, 125, 790, 200), pF("planter", 908, 125, 940, 200),
-  pF("stairs", 570, 125, 600, 200), pF("stairs", 943, 125, 972, 200),
-  pF("planter", 315, 578, 605, 630), pF("planter", 685, 580, 720, 620),
-  pF("block", 60, 105, 312, 150)
-] };
+/* Jara (restaurante): interior 29,6 × 20,2 m (recorte 3×). Fijos: columnas, dos estaciones de buffet y tabiques de servicio; las bancadas se retiran. */
+const jItem = (k, a, b, c, d, name) => ({ k, x0: a, y0: b, x1: c, y1: d, name });
+const jCol = ([a, b]) => jItem("col", a - 10, b - 10, a + 10, b + 10);
+const JRM = mk({ ox: 0, oy: 0, s: 37.95, outline: rectPx(70, 62, 1195, 829), items: [
+  jItem("buffet", 975, 110, 1125, 285, "Buffet frío"), jItem("buffet", 985, 725, 1150, 765, "Buffet caliente"),
+  jItem("service", 65, 620, 258, 829, "Servicio"), jItem("service", 1155, 262, 1195, 829, "Servicio y aseos")
+].concat([[600, 168], [768, 168], [990, 168], [373, 278], [512, 278], [600, 278], [768, 278], [990, 278], [240, 388], [373, 388], [512, 388], [600, 388], [768, 388], [990, 390], [768, 448], [240, 503], [373, 503], [512, 503], [600, 503], [768, 503], [240, 608], [512, 608], [768, 608], [990, 608], [240, 720], [373, 720], [512, 720], [768, 720], [512, 775], [768, 768], [990, 775]].map(jCol)) });
+/* Azul Lounge (cóctel bar): 8,8 × 17,4 m con barra isla, dos escaleras y asiento fijo del lado este */
+const AZM = mk({ ox: 0, oy: 0, s: 50.6, outline: rectPx(65, 90, 510, 970), items: [
+  { k: "bar", name: "Barra", x0: 125, y0: 370, x1: 365, y1: 695 }, { k: "stairs", x0: 235, y0: 105, x1: 350, y1: 175 }, { k: "stairs", x0: 235, y0: 885, x1: 350, y1: 960 }, { k: "block", name: "Asiento fijo", x0: 440, y0: 395, x1: 505, y1: 670 }
+].concat([[65, 95], [230, 95], [350, 95], [510, 95], [65, 380], [215, 380], [65, 680], [215, 680], [65, 960], [230, 960], [350, 960], [510, 960], [510, 240], [510, 385], [510, 530], [510, 680], [510, 825]].map(([a, b]) => ({ k: "col", x0: a - 13, y0: b - 13, x1: a + 13, y1: b + 13 }))) });
+/* Piscina y su entorno (recorte 2×): vaso y piscinas pequeñas con 1 m libre al borde; tumbonas y camas se retiran */
+const PIM = mk({ ox: 0, oy: 0, s: 25.3, outline: rectPx(60, 105, 1000, 640), holes: [
+  { k: "void", pts: [[62, 180], [998, 180], [998, 425], [580, 425], [580, 400], [337, 400], [337, 425], [62, 425]] },
+  { k: "void", pts: rectPx(615, 105, 775, 225) }, { k: "void", pts: rectPx(770, 105, 930, 225) },
+  { k: "pool", name: "Piscina (no montable)", pts: [[88, 205], [972, 205], [972, 400], [605, 400], [605, 375], [312, 375], [312, 400], [88, 400]] },
+  { k: "pool", pts: rectPx(640, 130, 750, 200) }, { k: "pool", pts: rectPx(795, 130, 905, 200) },
+  { k: "bar", name: "Costa Club", pts: rectPx(60, 105, 312, 150) }], items: [
+  { k: "stairs", x0: 570, y0: 125, x1: 600, y1: 200 }, { k: "stairs", x0: 943, y0: 125, x1: 972, y1: 200 },
+  { k: "block", name: "", x0: 600, y0: 125, x1: 635, y1: 200 }, { k: "block", name: "", x0: 755, y0: 125, x1: 790, y1: 200 }, { k: "block", name: "", x0: 908, y0: 125, x1: 940, y1: 200 },
+  { k: "block", name: "", x0: 315, y0: 578, x1: 605, y1: 630 }, { k: "block", name: "", x0: 685, y0: 580, x1: 720, y1: 620 }] });
 /* Escondido Rooftop: 5 plataformas (plano de plataformas, 1 px = 3,2 cm; origen en la plataforma 5). Estimado, sin cotas. */
 const px = (a, b, c, d) => [(a - 100) * 3.2, (b - 70) * 3.2, (c - 100) * 3.2, (d - 70) * 3.2];
 const ESC_ZONES = [
@@ -78,12 +105,42 @@ const ESC_ZONES = [
 const escBox = (...r) => { const [a, b, c, d] = px(...r); return { x0: a, y0: b, x1: c, y1: d }; };
 const ESC = { x: 3870, y: 1490, fixed: [{ k: "bar", ...escBox(860, 315, 965, 392) }, { k: "service", ...escBox(965, 315, 1190, 395) }] };
 ESC.fixed = fromZones(ESC.x, ESC.y, ESC_ZONES, ESC.fixed);
+/* ---- Espacios leídos del plano general P2 (imagen del PPTX, 12,65 px/m; los recortes ampliados llevan su escala) ---- */
+const R2 = { ox: 0, oy: 0, s: 25.3 };                         /* recorte "derecha" 2×: origen (1550,300) */
+const rect2 = (a, b, c, d) => rectPx(a, b, c, d);
+const LV = mk({ ...R2, outline: rect2(412, 150, 682, 280) });
+const LB = mk({ ...R2, outline: rect2(412, 738, 698, 858) });
+const L1 = mk({ ...R2, outline: rect2(30, 148, 335, 275), holes: [{ k: "piano", name: "Piano", pts: rect2(55, 168, 105, 218) }] });
+const L2 = mk({ ...R2, outline: rect2(118, 742, 335, 822) });
+/* Terraza de Azul (junto al cóctel bar, hacia la piscina): 4,7 × 23 m con cinco pantallas/jardineras al borde del agua */
+const AT = mk({ ...R2, outline: rect2(1290, 290, 1410, 870), holes: [[290, 335], [390, 440], [520, 570], [675, 730], [820, 870]].map(([a, b]) => ({ k: "planter", pts: rect2(1290, a, 1308, b) })) });
+/* Patio interior (claustro con piscina pequeña) con su galería alrededor */
+const PC = mk({ ...R2, outline: rect2(345, 292, 768, 712), holes: [
+  { k: "pool", name: "Piscina del patio", pts: rect2(517, 468, 593, 545) },
+  { k: "planter", pts: [[415, 370], [505, 365], [520, 440], [430, 455]] }, { k: "planter", pts: [[585, 372], [690, 368], [692, 450], [592, 452]] },
+  { k: "planter", pts: [[420, 545], [520, 540], [515, 640], [425, 642]] }, { k: "planter", pts: [[590, 538], [690, 535], [692, 642], [595, 645]] }] });
+/* Patio sur (el de los parterres orgánicos): 11,3 × 25,6 m */
+const PS = mk({ ox: 0, oy: 0, s: 50.6, outline: rect2(55, 40, 625, 1335), holes: [
+  { k: "planter", curve: true, pts: [[462, 212], [538, 300], [530, 340], [490, 362], [398, 362]] },
+  { k: "planter", curve: true, pts: [[235, 568], [320, 540], [345, 580], [335, 665], [310, 685], [250, 640], [228, 600]] },
+  { k: "planter", curve: true, pts: [[440, 625], [490, 615], [545, 645], [562, 700], [540, 790], [490, 848], [430, 858], [390, 820], [378, 770]] },
+  { k: "planter", curve: true, pts: [[305, 1050], [350, 1030], [420, 1055], [452, 1100], [440, 1155], [380, 1160], [300, 1125], [292, 1100]] }] });
+/* Paseo norte de la piscina (entre el Costa Club y la terraza de Terra) */
+const PN = mk({ ...R2, outline: [[130, 145], [1290, 145], [1290, 384], [510, 384], [510, 270], [250, 270], [250, 300], [130, 300]], holes: [{ k: "planter", pts: rect2(575, 238, 830, 296) }] });
+/* Jara Terrace: contorno curvo de la jardinera y cinco árboles (recorte 4×) */
+const JTM = mk({ smooth: true, ox: 0, oy: 0, s: 50.6, outline: [[500, 45], [750, 45], [750, 725], [600, 740], [572, 765], [560, 810], [520, 850], [420, 865], [320, 855], [250, 820], [195, 760], [172, 690], [172, 600], [185, 520], [215, 450], [260, 400], [330, 360], [395, 310], [430, 250], [455, 170], [462, 90]],
+  holes: [[380, 240, 40], [400, 470, 55], [560, 465, 50], [295, 635, 50], [490, 710, 50]].map(([a, b, r]) => ({ k: "tree", c: [a, b], r })) });
 const OPEN = {
   tz: { ...TERRACE, base: { right: 0, left: 200, top: 605, bottom: 440 }, clear: { x0: 960, x1: 2350, y0: 620, y1: 1620 } },
-  jt: { ...JT, no: ["imperial"], base: NO_BASE, clear: whole(JT.x, JT.y) },
-  jr: { ...JR, base: NO_BASE, clear: whole(JR.x, JR.y) },
-  pi: { ...PI, no: ["imperial", "escuela", "u"], base: NO_BASE, clear: whole(PI.x, PI.y) },
-  az: { ...AZ, base: NO_BASE, clear: whole(AZ.x, AZ.y) },
+  jt: { ...JTM, no: ["imperial"], base: NO_BASE, clear: whole(JTM.x, JTM.y) },
+  jr: { ...JRM, base: NO_BASE, clear: whole(JRM.x, JRM.y) },
+  lv: { ...LV, base: NO_BASE, clear: whole(LV.x, LV.y) }, lb: { ...LB, base: NO_BASE, clear: whole(LB.x, LB.y) },
+  l1: { ...L1, base: NO_BASE, clear: whole(L1.x, L1.y) }, l2: { ...L2, base: NO_BASE, clear: whole(L2.x, L2.y) },
+  at: { ...AT, no: ["imperial", "teatro"], base: NO_BASE, clear: whole(AT.x, AT.y) },
+  pc: { ...PC, base: NO_BASE, clear: whole(PC.x, PC.y) }, ps: { ...PS, base: NO_BASE, clear: whole(PS.x, PS.y) },
+  pn: { ...PN, base: NO_BASE, clear: whole(PN.x, PN.y) },
+  pi: { ...PIM, no: ["imperial", "escuela", "u"], base: NO_BASE, clear: whole(PIM.x, PIM.y) },
+  az: { ...AZM, base: NO_BASE, clear: whole(AZM.x, AZM.y) },
   esc: { ...ESC, no: ["imperial", "teatro"], base: NO_BASE, clear: whole(ESC.x, ESC.y) }
 };
 const isOpen = room => room in OPEN;
@@ -105,7 +162,7 @@ const slant = room => (STUDIOS[room] || {}).top || 0;
 const isStudio = room => room in STUDIOS;
 const SETUPS = {
   gala: "Gala", cabaret: "Cabaret", teatro: "Teatro", escuela: "Escuela",
-  u: "Forma de U", imperial: "Imperial", coctel: "Cóctel"
+  u: "Forma de U", imperial: "Imperial", coctel: "Cóctel", coffee: "Coffee break"
 };
 const STOCK = { r180: 20, r200: 11, board: 78, green: 245, white: 183, cocktail: 25 };
 /* montajes reales confirmados por Rodrigo: redondas más juntas que en Terra (4 mesas en el Studio 3) */
@@ -467,7 +524,7 @@ function buildImperial(cfg, f, ex, N, tight, room, front) {
 }
 
 function buildCocktail(cfg, f, ex, N) {
-  const n = Math.min(STOCK.cocktail, Math.max(4, Math.ceil(N / 12)));
+  const n = Math.min(STOCK.cocktail, Math.max(4, Math.ceil(N / (cfg.setup === "coffee" ? 16 : 12))));
   for (let gap = 420; gap >= 150; gap -= 15) {
     const slots = roundSlots(f, ex, 90, gap, 120);
     if (slots.length >= n) {
@@ -482,7 +539,7 @@ const seated = items => items.filter(i => !i.head).reduce((s, i) => s + i.seats.
 
 function build(cfg, N, tight) {
   const front = cfg.front, f = frame(cfg.room, front), ex = extrasItems(cfg, f);
-  const fn = { gala: buildRounds, cabaret: buildRounds, teatro: buildTheatre, escuela: buildSchool, u: buildU, imperial: buildImperial, coctel: buildCocktail }[cfg.setup];
+  const fn = { gala: buildRounds, cabaret: buildRounds, teatro: buildTheatre, escuela: buildSchool, u: buildU, imperial: buildImperial, coctel: buildCocktail, coffee: buildCocktail }[cfg.setup];
   if (notOn(cfg.room, cfg.setup)) return [];
   const main = fn(cfg, f, ex, N, tight, cfg.room, front);
   const all = ex.items.concat(main, gueridons(cfg, f));
@@ -508,9 +565,9 @@ function capacity(cfg) {
   const key = JSON.stringify([cfg.room, cfg.setup, cfg.front, cfg.extras, cfg.headPax, cfg.cabPax, cfg.wide, cfg.drinks, chair, cfg.service, cfg.stageW, cfg.stageD, cfg.danceW, cfg.danceD]);
   if (memo.has(key)) return memo.get(key);
   let opt, max, geo;
-  if (cfg.setup === "coctel") {
-    const m2 = netArea(cfg.room);
-    geo = opt = Math.floor(m2 / 1.2); max = Math.floor(m2);
+  if (cfg.setup === "coctel" || cfg.setup === "coffee") {
+    const m2 = netArea(cfg.room), cf = cfg.setup === "coffee";   /* coffee break: de pie junto a buffets, algo más de sitio por persona */
+    geo = opt = Math.floor(m2 / (cf ? 1.5 : 1.2)); max = Math.floor(m2 / (cf ? 1.1 : 1));
   } else {
     const headN = cfg.extras.head && cfg.setup !== "imperial" ? (cfg.headPax || 6) : 0;
     const chairs = STOCK.green + STOCK.white - headN;

@@ -64,6 +64,12 @@ export function createRoom(canvas, holder) {
     }
     piece(cur, L, 0, h, MAT.wall);
   }
+  /* prisma a partir de un polígono en cm (formas libres: contornos curvos, parterres, vasos) */
+  const prism = (parent, pts, h, mat, elev = 0, cast = true) => {
+    const sh = new THREE.Shape(pts.map(p => new THREE.Vector2(p[0] * M, -p[1] * M)));
+    const g = new THREE.ExtrudeGeometry(sh, { depth: h, bevelEnabled: false }); g.rotateX(-Math.PI / 2);
+    const m = new THREE.Mesh(g, mat); m.position.y = elev; m.castShadow = cast; m.receiveShadow = true; parent.add(m); return m;
+  };
   const floor = (w, d, x0 = 0, y0 = 0, extra = 0) => {
     const t = floorTex.clone(); t.needsUpdate = true; t.repeat.set(w / 100, d / 100);
     const f = new THREE.Mesh(new THREE.PlaneGeometry(w * M, d * M), new THREE.MeshStandardMaterial({ map: t, roughness: .9 }));
@@ -74,6 +80,29 @@ export function createRoom(canvas, holder) {
   function buildShell(room) {
     clear(shell); walls = [];
     const A = window.App;
+    if (A.isOpen(room) && !A.isTerrace(room) && A.OPEN[room].draw) {
+      const T = A.OPEN[room], D = T.draw;
+      const gr = new THREE.Mesh(new THREE.PlaneGeometry(80, 80), std(0xdfe8dc)); gr.rotation.x = -Math.PI / 2; gr.position.set(T.x * M / 2, -.03, T.y * M / 2); gr.receiveShadow = true; shell.add(gr);
+      prism(shell, D.outline, .04, std(0xece9e1, { roughness: .9 }), -.01, false);
+      for (const h of D.holes) {
+        const xs = h.pts.map(p => p[0]), ys = h.pts.map(p => p[1]), cx = (Math.min(...xs) + Math.max(...xs)) / 2 * M, cz = (Math.min(...ys) + Math.max(...ys)) / 2 * M;
+        if (h.k === "tree") {
+          const rad = Math.max(...xs.map((v, i) => Math.hypot(v / 100 - cx, ys[i] / 100 - cz))) * .9;
+          const tr = new THREE.Mesh(cylG(.13, 2.4, 10), MAT.trunk); tr.position.set(cx, 1.2, cz); tr.castShadow = true; shell.add(tr);
+          const cr = new THREE.Mesh(new THREE.SphereGeometry(Math.max(1.1, rad * 1.5), 20, 14), MAT.green); cr.position.set(cx, 3, cz); cr.castShadow = true; shell.add(cr);
+        } else if (h.k === "planter") prism(shell, h.pts, .6, MAT.green);
+        else if (h.k === "pool") prism(shell, h.pts, .02, MAT.water, .03, false);
+        else if (h.k === "piano") prism(shell, h.pts, 1, MAT.dark);
+        else prism(shell, h.pts, .6, MAT.grey);
+      }
+      for (const o of D.items) {
+        if (o.k === "col") box(shell, o.x0, o.x1, o.y0, o.y1, 3.2, MAT.grey);
+        else if (o.k === "stairs") box(shell, o.x0, o.x1, o.y0, o.y1, .3, MAT.grey);
+        else if (o.k === "bar") { box(shell, o.x0, o.x1, o.y0, o.y1, 1.1, MAT.dark); box(shell, o.x0 - 3, o.x1 + 3, o.y0 - 3, o.y1 + 3, .04, MAT.wood, 1.1); }
+        else box(shell, o.x0, o.x1, o.y0, o.y1, o.k === "buffet" ? .9 : 1.6, MAT.wood);
+      }
+      info = { x0: 0, x1: T.x, y0: 0, y1: T.y, h: 2.4 }; return;
+    }
     if (A.isOpen(room) && !A.isTerrace(room)) {
       const T = A.OPEN[room]; floor(T.x, T.y);
       for (const o of T.fixed) {
