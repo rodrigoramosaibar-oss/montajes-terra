@@ -3,29 +3,35 @@
 import * as THREE from "three";
 import { OrbitControls } from "./vendor/OrbitControls.js";
 import { createRoom } from "./room3d.js";
+import { MAP } from "./hotel-map.js";
 
-const K = 1 / 6.33;                     // px del plano → metros
 const $ = id => document.getElementById(id);
 const std = (color, o = {}) => new THREE.MeshStandardMaterial({ color, roughness: .85, metalness: 0, ...o });
 
 /* ---------- datos ---------- */
-const TERRA_PX = k => 885 + k * 0.0633;           // cm de la sala → px del plano
+/* Todo en puntos del plano «Hotel Map v4» (PDF 842×595; norte arriba). Escala: Terra mide 24,5 m = 75 pt → 1 pt = 0,327 m. */
+const K = 1 / 3.06;
+const rc = (x0, y0, x1, y1) => [[x0, y0], [x1, y0], [x1, y1], [x0, y1]];
 const C = { salon: 0x1f6f8b, rest: 0xc28a2c, ext: 0x5f9a6e, agua: 0x4fb0c8, pink: 0xc04a74 };
+const ESC = [[470, 446, 516, 490], [432, 446, 470, 490], [405, 446, 432, 490], [376, 446, 405, 490], [342, 446, 376, 490]]; // plataformas 1 a 5, de este a oeste
 const SPACES = [
-  { id: "t3", name: "Terra 3", group: "Salones", color: C.salon, room: "3", rect: [TERRA_PX(0), 130, TERRA_PX(808), 226], elev: 0, h: 4.3, area: "≈ 123 m²", alt: "4,3 m" },
-  { id: "t2", name: "Terra 2", group: "Salones", color: C.salon, room: "2", rect: [TERRA_PX(808), 130, TERRA_PX(1652), 226], elev: 0, h: 4.3, area: "≈ 128 m²", alt: "4,3 m" },
-  { id: "t1", name: "Terra 1", group: "Salones", color: C.salon, room: "1", rect: [TERRA_PX(1652), 130, TERRA_PX(2450), 226], elev: 0, h: 4.3, area: "≈ 121 m²", alt: "4,3 m", extra: "Con escenario fijo" },
-  { id: "s1", name: "Studio 1", group: "Salones", color: C.salon, room: "s1", rect: [1062, 112, 1102, 149], elev: 4.4, h: 2.25, area: "≈ 38 m²", alt: "2,25 m" },
-  { id: "s2", name: "Studio 2", group: "Salones", color: C.salon, room: "s2", rect: [1108, 112, 1148, 137], elev: 4.4, h: 2.25, area: "≈ 26 m²", alt: "2,25 m" },
-  { id: "s3", name: "Studio 3", group: "Salones", color: C.salon, room: "s3", rect: [1154, 112, 1191, 165], elev: 4.4, h: 3.3, area: "≈ 50 m²", alt: "hasta 3,3 m" },
-  { id: "tz", name: "Terraza Terra", group: "Exteriores", color: C.ext, room: "tz", rect: [736, 105, 885, 236], elev: 0, h: .5, area: "≈ 485 m² (lo fijo incluido)", alt: "al aire libre" },
-  { id: "pool", name: "Piscina", group: "Exteriores", color: C.agua, room: null, rect: [768, 335, 1035, 400], elev: 0, h: .15, area: "≈ 1.700 m² con solárium", alt: "—", note: "Sin medidas de montaje todavía." },
-  { id: "garden", name: "Jardines", group: "Exteriores", color: C.ext, room: null, rect: [440, 110, 736, 600], elev: 0, h: .1, area: "≈ 5.000 m² de exteriores", alt: "—", note: "Sin medidas de montaje todavía." },
-  { id: "jara", name: "Jara", group: "Restaurantes y bares", color: C.rest, room: null, rect: [1040, 445, 1130, 530], elev: 0, h: 4.5, area: "pendiente", alt: "pendiente", note: "Faltan las medidas del restaurante para poder montarlo." },
-  { id: "azul", name: "Azul Lounge", group: "Restaurantes y bares", color: C.rest, room: null, rect: [1140, 540, 1200, 600], elev: 0, h: 4, area: "pendiente", alt: "pendiente", note: "Faltan las medidas del bar para poder montarlo." },
-  { id: "esc", name: "Escondido Rooftop", group: "Restaurantes y bares", color: C.pink, room: null, rect: [860, 625, 1040, 715], elev: 14, h: 3.4, area: "≈ 450 m²", alt: "azotea", note: "Capacidad de referencia 280-300 pax. Falta el plano para montarlo." },
-  { id: "costa", name: "Pool bar", group: "Restaurantes y bares", color: C.rest, room: null, rect: [1000, 405, 1030, 427], elev: 0, h: 3, area: "pendiente", alt: "pendiente", note: "Faltan las medidas para poder montarlo." }
+  { id: "t3", name: "Terra 3", group: "Salones", color: C.salon, room: "3", parts: [{ poly: rc(549, 208, 574, 255), elev: 0, h: 4.3 }], area: "≈ 123 m²", alt: "4,3 m" },
+  { id: "t2", name: "Terra 2", group: "Salones", color: C.salon, room: "2", parts: [{ poly: rc(574, 208, 600, 255), elev: 0, h: 4.3 }], area: "≈ 128 m²", alt: "4,3 m" },
+  { id: "t1", name: "Terra 1", group: "Salones", color: C.salon, room: "1", parts: [{ poly: rc(600, 208, 625, 255), elev: 0, h: 4.3 }], area: "≈ 121 m²", alt: "4,3 m", extra: "Con escenario fijo" },
+  { id: "s4", name: "Studio 4", group: "Salones", color: C.salon, room: null, parts: [{ poly: rc(628, 226, 648, 247), elev: 0, h: 3 }], area: "≈ 42 m²", alt: "pendiente", note: "Junto a Terra. Falta el plano para montarlo." },
+  { id: "s3", name: "Studio 3", group: "Salones", color: C.salon, room: "s3", parts: [{ poly: rc(676, 208, 695, 234), elev: 4.4, h: 3.3 }], area: "≈ 50 m²", alt: "hasta 3,3 m" },
+  { id: "s1", name: "Studio 1", group: "Salones", color: C.salon, room: "s1", parts: [{ poly: rc(702, 252, 722, 270), elev: 4.4, h: 2.25 }], area: "≈ 38 m²", alt: "2,25 m" },
+  { id: "s2", name: "Studio 2", group: "Salones", color: C.salon, room: "s2", parts: [{ poly: rc(702, 270, 722, 282), elev: 4.4, h: 2.25 }], area: "≈ 26 m²", alt: "2,25 m" },
+  { id: "tz", name: "Terraza Terra", group: "Exteriores", color: C.ext, room: "tz", parts: [{ poly: rc(477, 194, 549, 257), elev: 0, h: .35 }], area: "≈ 485 m² (lo fijo incluido)", alt: "al aire libre" },
+  { id: "pool", name: "Piscina", group: "Exteriores", color: C.agua, room: null, parts: [{ poly: rc(497, 306, 606, 332), elev: 0, h: .2 }], area: "≈ 300 m² de lámina", alt: "—", note: "Sin medidas de montaje todavía." },
+  { id: "garden", name: "Jardines", group: "Exteriores", color: C.ext, room: null, parts: [{ poly: MAP.garden, elev: 0, h: .08 }], area: "≈ 5.000 m² de exteriores", alt: "—", note: "Sin medidas de montaje todavía.", ghost: true },
+  { id: "jara", name: "Jara", group: "Restaurantes y bares", color: C.rest, room: null, parts: [{ poly: rc(565, 371, 663, 434), elev: 0, h: 4.5 }], area: "≈ 660 m² (huella en el plano)", alt: "pendiente", note: "Tengo el plano de la terraza y el restaurante con cotas; falta pasarlo a medidas útiles." },
+  { id: "jarat", name: "Jara Terrace", group: "Restaurantes y bares", color: C.rest, room: null, parts: [{ poly: MAP.jaraTerrace, elev: 0, h: .5 }], area: "≈ 330 m²", alt: "al aire libre", note: "Falta el plano acotado para montarla." },
+  { id: "azul", name: "Azul Lounge", group: "Restaurantes y bares", color: C.rest, room: null, parts: [{ poly: rc(634, 283, 663, 348), elev: 0, h: 4.2 }], area: "≈ 200 m² (huella en el plano)", alt: "pendiente", note: "Faltan las medidas del bar para poder montarlo." },
+  { id: "costa", name: "Pool Bar Costa Club", group: "Restaurantes y bares", color: C.rest, room: null, parts: [{ poly: rc(490, 251, 528, 300), elev: 0, h: 3.6 }], area: "≈ 200 m² (huella en el plano)", alt: "pendiente", note: "Faltan las medidas para poder montarlo." },
+  { id: "esc", name: "Escondido Rooftop", group: "Restaurantes y bares", color: C.pink, room: null, parts: ESC.map((r, i) => ({ poly: rc(...r), elev: 13 + i * .5, h: .35 })), area: "≈ 450 m² en 5 plataformas", alt: "azotea escalonada", extra: "Plano: 116 pax lounge · 128–164 pax ceremonia", note: "Montaje por plataformas pendiente (plantas 1 a 5 y capacidades ya recibidas)." }
 ];
+for (const sp of SPACES) { const xs = sp.parts.flatMap(p => p.poly.map(q => q[0])), ys = sp.parts.flatMap(p => p.poly.map(q => q[1])); sp.bbox = [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)]; sp.elev = Math.min(...sp.parts.map(p => p.elev)); sp.h = Math.max(...sp.parts.map(p => p.elev + p.h)) - sp.elev; }
 const GROUPS = ["Salones", "Exteriores", "Restaurantes y bares"];
 
 /* ---------- escena ---------- */
@@ -39,75 +45,73 @@ controls.enableDamping = true; controls.dampingFactor = .09; controls.maxPolarAn
 scene.add(new THREE.HemisphereLight(0xffffff, 0xd2dce0, 1.9));
 const sun = new THREE.DirectionalLight(0xffffff, 1.5); sun.position.set(-120, 220, 260); scene.add(sun);
 
-const P = (x, y) => [x * K, y * K];
-function slab(x0, y0, x1, y1, elev, h, mat, parent = scene) {
-  const [a, b] = P(x0, y0), [c, d] = P(x1, y1);
-  const m = new THREE.Mesh(new THREE.BoxGeometry(c - a, h, d - b), mat); m.position.set((a + c) / 2, elev + h / 2, (b + d) / 2); parent.add(m); return m;
-}
-function ribbon(pts, width, h, mat, inward = 1) {                 // franja a lo largo de una polilínea (px)
-  pts.slice(0, -1).forEach((p, i) => {
-    const q = pts[i + 1], dx = q[0] - p[0], dy = q[1] - p[1], L = Math.hypot(dx, dy), nx = -dy / L * inward, ny = dx / L * inward;
-    const cx = (p[0] + q[0]) / 2 + nx * width / 2, cy = (p[1] + q[1]) / 2 + ny * width / 2;
-    const m = new THREE.Mesh(new THREE.BoxGeometry(L * K + .6, h, width * K), mat); m.position.set(cx * K, h / 2, cy * K); m.rotation.y = -Math.atan2(dy, dx); scene.add(m); massing.push(m);
-  });
+const std2 = std;
+function prism(pts, elev, h, mat, parent = scene) {                  // polígono (pt) extruido en vertical
+  const sh = new THREE.Shape(pts.map(([x, y]) => new THREE.Vector2(x * K, -y * K)));
+  const m = new THREE.Mesh(new THREE.ExtrudeGeometry(sh, { depth: h, bevelEnabled: false }), mat);
+  m.rotation.x = -Math.PI / 2; m.position.y = elev; parent.add(m); return m;
 }
 const massing = [];
 const ghost = std(0xf8fafb, { transparent: true, opacity: .42, roughness: 1, depthWrite: false });
-const ghostEdge = new THREE.LineBasicMaterial({ color: 0x0f2a3a, transparent: true, opacity: .28 });
-function ghostBox(x0, y0, x1, y1, h) { const m = slab(x0, y0, x1, y1, 0, h, ghost); massing.push(m); return m; }
-
-// suelo
-const ground = new THREE.Mesh(new THREE.PlaneGeometry(1600, 1200), std(0xf6f4ee)); ground.rotation.x = -Math.PI / 2; ground.position.set(160, -.05, 70); scene.add(ground);
-const sea = new THREE.Mesh(new THREE.PlaneGeometry(1600, 400), std(0x9fd0e2, { roughness: .3 })); sea.rotation.x = -Math.PI / 2; sea.position.set(160, -.04, 420); scene.add(sea);
-slab(300, 95, 880, 615, .01, .04, std(0xd7e5d0));                               // jardín
-slab(736, 105, 885, 236, 0, .1, std(0xd9d2c1));                                 // terraza
-slab(760, 330, 1040, 405, 0, .06, std(0xe1d9c5));                               // solárium
-{ // pool y piscina spa
-  const sp = new THREE.Mesh(new THREE.CylinderGeometry(52 * K, 52 * K, .1, 40), std(0x4fb0c8, { roughness: .2 })); sp.position.set(850 * K, .06, 537 * K); sp.scale.set(.95, 1, 1); scene.add(sp);
+const ghostEdge = new THREE.LineBasicMaterial({ color: 0x0f2a3a, transparent: true, opacity: .3 });
+function building(pts, h) {
+  const m = prism(pts, 0, h, ghost); massing.push(m);
+  m.add(new THREE.LineSegments(new THREE.EdgesGeometry(m.geometry, 20), ghostEdge));
+  for (let y = 3.4; y < h - .5; y += 3.4) { const lp = new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(pts.map(([x, z]) => new THREE.Vector3(x * K, -z * K, y))), ghostEdge); m.add(lp); }
+  return m;
 }
-// edificios (masas translúcidas)
-const patio = [[1040, 100, 1340, 305, 11], [1040, 390, 1340, 640, 11], [1040, 305, 1130, 390, 11], [1230, 305, 1340, 390, 11]];
-patio.forEach(b => ghostBox(...b));
-ghostBox(925, 440, 1040, 600, 6); ghostBox(1040, 440, 1130, 600, 6);
-ghostBox(820, 620, 1180, 715, 14);
-ribbon([[210, 630], [520, 665], [810, 720]], 52, 12, ghost, 1);
-const abanico = [[610, 100], [520, 120], [430, 160], [370, 220], [330, 290], [310, 360], [300, 420], [305, 500], [320, 570], [300, 600]];
-ribbon(abanico, 62, 10, ghost, 1);
-massing.forEach(m => { const gp = m.geometry.parameters; for (let y = 3.4; y < gp.height - .5; y += 3.4) { const ln = new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints([[-1, 1], [1, 1], [1, -1], [-1, -1]].map(([a, b]) => new THREE.Vector3(a * gp.width / 2, y - gp.height / 2, b * gp.depth / 2))), ghostEdge); m.add(ln); } const e = new THREE.LineSegments(new THREE.EdgesGeometry(m.geometry), ghostEdge); m.add(e); });
-// árboles del jardín (posiciones fijas)
+const inPoly = (x, y, p) => { let c = false; for (let i = 0, j = p.length - 1; i < p.length; j = i++) if ((p[i][1] > y) !== (p[j][1] > y) && x < (p[j][0] - p[i][0]) * (y - p[i][1]) / (p[j][1] - p[i][1]) + p[i][0]) c = !c; return c; };
+
+// terreno
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(1600, 1200), std(0xf6f4ee)); ground.rotation.x = -Math.PI / 2; ground.position.set(170, -.06, 108); scene.add(ground);
+const sea = new THREE.Mesh(new THREE.PlaneGeometry(1600, 500), std(0x9fd0e2, { roughness: .3 })); sea.rotation.x = -Math.PI / 2; sea.position.set(170, -.05, 470); scene.add(sea);
+prism(MAP.garden, 0, .03, std(0xd7e5d0));                              // jardín
+prism(rc(497, 290, 606, 345), 0, .05, std(0xe1d9c5));                  // solárium
+// edificios (masas translúcidas, con los pisos de la leyenda del plano)
+building(MAP.terraBlock, 4.6);
+building(MAP.studio3Block, 8); building(MAP.reception, 8.5);
+building(rc(710, 323, 759, 434), 10.5);                                // 1 Atrium (Patio)
+building(rc(521, 434, 688, 479), 13);                                  // 2 Mirador
+building(MAP.miramar, 13);                                             // 3 Miramar (Mediterráneo)
+building(MAP.jardin, 10);                                              // 4 El Jardín (Abanico)
+building(MAP.spa, 5);                                                  // 7 Gym & Spa
+building(rc(670, 265, 705, 283), 4.6); building(rc(670, 335, 706, 354), 4.6); building(rc(670, 292, 706, 328), 4.6);   // living, library, recepción
+building(rc(621, 264, 663, 371), 5);                                   // bloque de Azul
+// árboles
 {
-  const trunk = std(0x6b5a3e), leaf = std(0x6fa07a); let s = 7; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
-  const tg = new THREE.CylinderGeometry(.25, .3, 3, 6), lg = new THREE.SphereGeometry(2.6, 10, 8);
-  const T = new THREE.InstancedMesh(tg, trunk, 70), L = new THREE.InstancedMesh(lg, leaf, 70), m = new THREE.Matrix4();
-  for (let i = 0; i < 70; i++) {
-    let x, y; do { x = 330 + rnd() * 540; y = 120 + rnd() * 470; } while ((x > 736 && y < 240) || (x > 760 && y > 330 && y < 405) || (x > 780 && y > 480 && y < 600 && x < 910) || Math.hypot(x - 430 - (y - 120) * .1, 0) < 0);
-    const sc = .8 + rnd() * .7; m.makeScale(sc, sc, sc).setPosition(x * K, 1.5 * sc, y * K); T.setMatrixAt(i, m); m.makeScale(sc, sc, sc).setPosition(x * K, 4.2 * sc, y * K); L.setMatrixAt(i, m);
+  const trunk = std(0x6b5a3e), leaf = std(0x6fa07a); let s = 11; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
+  const N = 90, T = new THREE.InstancedMesh(new THREE.CylinderGeometry(.25, .3, 3, 6), trunk, N), L = new THREE.InstancedMesh(new THREE.SphereGeometry(2.4, 10, 8), leaf, N), m = new THREE.Matrix4();
+  const blocked = (x, y) => [MAP.jardin, MAP.miramar, MAP.spa].some(p => inPoly(x, y, p)) || (x > 490 && x < 610 && y > 285 && y < 345) || (x > 477 && x < 549 && y < 257 && y > 190) || (x > 490 && x < 530 && y > 248 && y < 302) || (x > 521 && x < 566 && y > 370 && y < 424);
+  for (let i = 0; i < N; i++) {
+    let x, y, t = 0; do { x = 340 + rnd() * 225; y = 202 + rnd() * 245; t++; } while ((!inPoly(x, y, MAP.garden) || blocked(x, y)) && t < 60);
+    const sc = .8 + rnd() * .7; m.makeScale(sc, sc, sc).setPosition(x * K, 1.5 * sc, y * K); T.setMatrixAt(i, m); m.makeScale(sc, sc, sc).setPosition(x * K, 4 * sc, y * K); L.setMatrixAt(i, m);
   }
   scene.add(T, L);
 }
 
 // espacios seleccionables
-const pick = [], meshOf = {};
+const pick = [];
 for (const sp of SPACES) {
-  const mat = std(sp.color, { transparent: true, opacity: sp.id === "pool" ? .78 : .92, emissive: 0x000000, roughness: sp.id === "pool" ? .15 : .7 });
-  if (sp.id === "garden") { mat.opacity = .001; mat.depthWrite = false; }
-  const m = slab(...sp.rect, sp.elev, sp.h, mat); m.userData.id = sp.id; pick.push(m); meshOf[sp.id] = m; sp.mesh = m;
-  if (sp.id !== "garden") m.add(new THREE.LineSegments(new THREE.EdgesGeometry(m.geometry), new THREE.LineBasicMaterial({ color: 0x0f2a3a, transparent: true, opacity: .55 })));
-  if (sp.id === "esc") { // suelo de azotea y piscina infinita
-    slab(820, 620, 1180, 715, 14, .12, std(0xd8d1c0)); const ip = slab(1090, 640, 1160, 700, 14.1, .06, std(0x4fb0c8, { roughness: .2 }));
+  const mat = std(sp.color, { transparent: true, opacity: sp.id === "pool" ? .8 : .93, emissive: 0x000000, roughness: sp.id === "pool" ? .15 : .7 });
+  if (sp.ghost) { mat.opacity = .001; mat.depthWrite = false; }
+  sp.mat = mat;
+  for (const pt of sp.parts) {
+    const m = prism(pt.poly, pt.elev, pt.h, mat); m.userData.id = sp.id; pick.push(m);
+    if (!sp.ghost) m.add(new THREE.LineSegments(new THREE.EdgesGeometry(m.geometry, 20), new THREE.LineBasicMaterial({ color: 0x0f2a3a, transparent: true, opacity: .5 })));
   }
-  // rótulo
-  if (!["garden"].includes(sp.id)) {
+  if (sp.id === "esc") {                                                // base de azotea y piscina de la plataforma 4
+    prism(MAP.miramar.map(([x, y]) => [x, y]), 12.9, .1, std(0xd8d1c0));
+    prism(rc(380, 452, 402, 484), 13 + 1.5 + .35, .08, std(0x4fb0c8, { roughness: .2 }));
+  }
+  if (sp.id !== "garden") {                                             // rótulo
     const cv = document.createElement("canvas"); cv.width = 512; cv.height = 128; const g = cv.getContext("2d");
     g.font = "700 54px 'Schibsted Grotesk',system-ui,sans-serif"; g.textAlign = "center"; g.textBaseline = "middle";
     const w = g.measureText(sp.name).width + 44; g.fillStyle = "rgba(255,255,255,.94)"; g.beginPath(); g.roundRect(256 - w / 2, 22, w, 84, 42); g.fill(); g.fillStyle = "#0f2a3a"; g.fillText(sp.name, 256, 66);
     const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace;
     const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, depthTest: false, transparent: true })); s.scale.set(16, 4, 1); s.renderOrder = 10;
-    const [cx, cz] = P((sp.rect[0] + sp.rect[2]) / 2, (sp.rect[1] + sp.rect[3]) / 2); s.position.set(cx, sp.elev + sp.h + 4.5, cz); scene.add(s); sp.label = s;
+    s.position.set((sp.bbox[0] + sp.bbox[2]) / 2 * K, sp.elev + sp.h + 4.5, (sp.bbox[1] + sp.bbox[3]) / 2 * K); scene.add(s); sp.label = s;
   }
 }
-// jardín: zona clicable (plano transparente)
-{ const [x0, y0, x1, y1] = SPACES.find(s => s.id === "garden").rect; meshOf.garden.position.y = .1; meshOf.garden.scale.y = 1; }
 
 /* ---------- interacción ---------- */
 const ray = new THREE.Raycaster(), mouse = new THREE.Vector2();
@@ -117,7 +121,7 @@ function hit(e) {
   ray.setFromCamera(mouse, camera); const h = ray.intersectObjects(pick, false)[0]; return h ? SPACES.find(s => s.id === h.object.userData.id) : null;
 }
 function paint() {
-  for (const sp of SPACES) { const m = sp.mesh.material; m.emissive.setHex(sp === selected ? 0x2a5a70 : sp === hover ? 0x16384a : 0); m.emissiveIntensity = sp === selected ? .9 : .6; if (sp.id === "garden") m.opacity = sp === selected ? .35 : sp === hover ? .22 : .001; }
+  for (const sp of SPACES) { const m = sp.mat; m.emissive.setHex(sp === selected ? 0x2a5a70 : sp === hover ? 0x16384a : 0); m.emissiveIntensity = sp === selected ? .9 : .6; if (sp.id === "garden") m.opacity = sp === selected ? .35 : sp === hover ? .22 : .001; }
 }
 canvas.addEventListener("pointermove", e => { if (e.buttons) return; const h = hit(e); if (h !== hover) { hover = h; canvas.style.cursor = h ? "pointer" : "grab"; paint(); } });
 canvas.addEventListener("pointerdown", e => { down = [e.clientX, e.clientY]; });
@@ -126,14 +130,14 @@ canvas.addEventListener("pointerup", e => { if (!down || Math.hypot(e.clientX - 
 function fly(target, pos) {
   anim = { t0: performance.now(), dur: 750, t1: controls.target.clone(), p1: camera.position.clone(), t2: target, p2: pos };
 }
-function center(sp) { const [x, z] = P((sp.rect[0] + sp.rect[2]) / 2, (sp.rect[1] + sp.rect[3]) / 2); return new THREE.Vector3(x, sp.elev + sp.h / 2, z); }
+function center(sp) { return new THREE.Vector3((sp.bbox[0] + sp.bbox[2]) / 2 * K, sp.elev + sp.h / 2, (sp.bbox[1] + sp.bbox[3]) / 2 * K); }
 function select(sp, fromScene) {
   if (sp && sp === selected && fromScene && sp.room) return openRoom(sp);
   selected = sp; paint();
   document.querySelectorAll("#spaceList .sp").forEach(b => b.setAttribute("aria-pressed", sp && b.dataset.id === sp.id));
   renderCard();
   if (sp) {
-    const c = center(sp), w = Math.abs(sp.rect[2] - sp.rect[0]) * K, d = Math.abs(sp.rect[3] - sp.rect[1]) * K, span = Math.max(w, d, 12) * 1.7 + (sp.elev ? 14 : 0);
+    const c = center(sp), w = (sp.bbox[2] - sp.bbox[0]) * K, d = (sp.bbox[3] - sp.bbox[1]) * K, span = Math.max(w, d, 12) * 1.7 + (sp.elev ? 14 : 0) + (sp.id === "garden" ? 80 : 0);
     fly(c, c.clone().add(new THREE.Vector3(-span * .35, span * .8 + 6, span * .95)));
   }
 }
@@ -157,10 +161,10 @@ function renderCard() {
 
 /* ---------- cámara y bucle ---------- */
 const nar = () => Math.pow(Math.min(2.6, Math.max(1, 1.5 / camera.aspect)), .9);
-function aerialPos() { const n = nar(); return new THREE.Vector3(125, 140 * n, 64 + 164 * n); }
-function aerial() { fly(new THREE.Vector3(125, 0, 64), aerialPos()); selected = null; paint(); renderCard(); document.querySelectorAll("#spaceList .sp").forEach(b => b.setAttribute("aria-pressed", false)); }
+function aerialPos() { const n = nar(); return new THREE.Vector3(165, 125 * n, 105 + 175 * n); }
+function aerial() { fly(new THREE.Vector3(165, 0, 105), aerialPos()); selected = null; paint(); renderCard(); document.querySelectorAll("#spaceList .sp").forEach(b => b.setAttribute("aria-pressed", false)); }
 $("hAerial").onclick = aerial;
-$("hTop").onclick = () => { fly(new THREE.Vector3(125, 0, 64), new THREE.Vector3(125, 330, 64.5)); };
+$("hTop").onclick = () => { fly(new THREE.Vector3(165, 0, 105), new THREE.Vector3(165, 330, 105.5)); };
 function resize() { const w = stage.clientWidth, h = stage.clientHeight; if (!w || !h) return; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); }
 new ResizeObserver(() => { resize(); drawHotel(); }).observe(stage);
 const ease = t => t * t * (3 - 2 * t);
@@ -171,7 +175,7 @@ function drawHotel() {
 }
 let hRaf = 0;
 function hLoop() { if (!hActive) return; drawHotel(); hRaf = requestAnimationFrame(hLoop); }
-resize(); camera.position.copy(aerialPos()); controls.target.set(125, 0, 64); controls.update(); drawHotel();
+resize(); camera.position.copy(aerialPos()); controls.target.set(165, 0, 105); controls.update(); drawHotel();
 $("hLoad").classList.add("off");
 hLoop();
 
