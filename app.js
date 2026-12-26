@@ -24,9 +24,9 @@ const cfg = () => ({ room: S.room, setup: S.setup, front: S.front, extras: S.ext
 const PER_ROOM = ["setup", "front", "pax", "headPax", "cabPax", "p180", "p200", "chair", "wide", "drinks", "extras", "stage", "stageW", "stageD", "danceW", "danceD", "manual", "blank", "service"];
 const emptyState = room => ({
   service: "meal",
-  setup: isStudio(room) ? "imperial" : isTerrace(room) ? "coctel" : "gala",
+  setup: isStudio(room) ? "imperial" : isOpen(room) ? "coctel" : "gala",
   front: isStudio(room) ? STUDIOS[room].front : "right",
-  pax: isStudio(room) ? 12 : isTerrace(room) ? 100 : room.length === 1 ? 80 : room.length === 2 ? 160 : 250,
+  pax: isStudio(room) ? 12 : isOpen(room) ? 60 : room.length === 1 ? 80 : room.length === 2 ? 160 : 250,
   headPax: 6, cabPax: 7, p180: PER[S.chair].p180, p200: PER[S.chair].p200, chair: S.chair, wide: 2, drinks: 2,
   extras: {}, stage: [], stageW: 4, stageD: 2, danceW: 5, danceD: 5, manual: [], blank: true
 });
@@ -109,7 +109,7 @@ function drawItem(it, idx, num, greenLeft, flag, sel) {
 /* encuadre del plano: el de Terra es fijo; los Studios se centran con la misma proporción */
 function viewBox(room) {
   if (isTerra(room)) return "-110 -240 3010 1930";
-  const x = (isStudio(room) ? STUDIOS[room] : TERRACE).x, y = (isStudio(room) ? STUDIOS[room] : TERRACE).y + slant(room), w = Math.max(x + 260, (y + 260) * 1.56), h = w / 1.56;
+  const sp = isStudio(room) ? STUDIOS[room] : OPEN[room], x = sp.x, y = sp.y + slant(room), w = Math.max(x + 260, (y + 260) * 1.56), h = w / 1.56;
   return `${(x - w) / 2} ${(y - h) / 2 - 20} ${w} ${h}`;
 }
 const STUDIO_PLAN = { /* puertas, ventanas y pantalla según plano */
@@ -143,11 +143,30 @@ function terraceLayer() {
   g += txt(x + 70, y / 2, "Fachada Terra 3", 52, "#73827c", `transform="rotate(90 ${x + 70} ${y / 2})"`);
   return g + txt(x / 2, -70, `Terraza   ≈ ${metres(x)} × ${metres(y)} m`, 64, "#14302a", 'font-weight="800"');
 }
+const OPEN_NOTE = {
+  jt: "Silueta curva aproximada sobre el plano de la terraza (±1 m). Sin muebles fijos cargados todavía.",
+  jr: "Huella del plano general con una banda de servicio estimada. Faltan columnas y mobiliario fijo: validar en sala.",
+  az: "Solo la huella del plano general: no hay plano de detalle (barra, columnas, mobiliario fijo). Validar en sala.",
+  esc: "Cinco plataformas dibujadas del plano de plataformas, sin cotas (escala estimada). Los aforos del plano (116 cóctel, 128 y 164 ceremonia) son orientativos, no una norma."
+};
+function openLayer(room) {
+  const T = OPEN[room], x = T.x, y = T.y;
+  let g = `<rect width="${x}" height="${y}" fill="#faf8f1"/><rect width="${x}" height="${y}" fill="url(#grid)"/>`;
+  for (const o of T.fixed) {
+    const fill = { void: "#cfd6d2", service: "#d9d2c0", bar: "#c9b48a", planter: "#cfdcc4" }[o.k] || "#cfd6d2";
+    g += `<rect x="${o.x0}" y="${o.y0}" width="${o.x1 - o.x0}" height="${o.y1 - o.y0}" fill="${fill}"${o.k === "void" ? ' opacity=".85"' : ""}/>`;
+  }
+  const bars = T.fixed.filter(o => o.k === "bar" || o.k === "service");
+  for (const o of bars) g += txt((o.x0 + o.x1) / 2, (o.y0 + o.y1) / 2, o.k === "bar" ? "Barra" : "Servicio", 34, "#3d2f12", 'font-weight="700"');
+  g += `<rect width="${x}" height="${y}" fill="none" stroke="#14302a" stroke-width="10"/>`;
+  return g + txt(x / 2, -60, `${ROOMS[room]}   ≈ ${metres(x)} × ${metres(y)} m   (gris: no utilizable)`, Math.max(34, x / 55), "#14302a", 'font-weight="800"');
+}
 function roomLayer(room) {
   const inRoom = k => room.includes(k);
   let g = `<defs><pattern id="grid" width="100" height="100" patternUnits="userSpaceOnUse"><path d="M100 0H0V100" fill="none" stroke="#e4e1d6" stroke-width="2"/></pattern><pattern id="parquet" width="60" height="60" patternUnits="userSpaceOnUse"><rect width="60" height="60" fill="#e9d2a8"/><path d="M0 0H60M0 30H60M30 0V30M0 30V60" stroke="#c9a96f" stroke-width="3" fill="none"/></pattern></defs>`;
   if (isStudio(room)) return g + studioLayer(room);
   if (isTerrace(room)) return g + terraceLayer();
+  if (isOpen(room)) return g + openLayer(room);
   g += `<rect x="0" y="-150" width="2450" height="140" fill="#e9ede9"/><rect x="0" y="1530" width="2450" height="140" fill="#e9ede9"/>`;
   g += txt(75, -95, "Galería", 34, "#73827c") + txt(75, 1615, "Galería", 34, "#73827c");
   const names = { 1: "Terra 1", 2: "Terra 2", 3: "Terra 3" };
@@ -186,7 +205,7 @@ function checks() {
   const flag = (i, l) => flags[i] = Math.max(flags[i], l);
   const isRound = t => t.type === "r180" || t.type === "r200";
   items.forEach((a, i) => {
-    if (isTerrace(S.room) && overFixed(a)) { flag(i, 2); msgs.add("Hay muebles sobre la jardinera, la barra u otro elemento fijo."); }
+    if (isOpen(S.room) && overFixed(a, S.room)) { flag(i, 2); msgs.add("Hay muebles sobre la jardinera, la barra u otro elemento fijo."); }
     const up = hasStage() && onStage(a);
     if (!up && (a.x < b.x0 || a.x > b.x1 || a.y < slant(S.room) * a.x / b.x1 || a.y > b.y1 + slant(S.room))) { flag(i, 2); msgs.add("Hay muebles fuera de la sala."); }
     if (isRound(a)) {
@@ -212,7 +231,7 @@ const RELATED = { gala: ["imperial"], cabaret: ["gala"], teatro: [], escuela: ["
 function alternatives() {
   const find = (setups, key) => {
     const out = [];
-    for (const s of setups) for (const r of isTerrace(S.room) ? ["tz", "123"] : isStudio(S.room) ? ["s1", "s2", "s3", "1", "2", "3"] : ["1", "2", "3", "12", "23", "123"]) {
+    for (const s of setups) for (const r of isOpen(S.room) ? [S.room, "123"] : isStudio(S.room) ? ["s1", "s2", "s3", "1", "2", "3"] : ["1", "2", "3", "12", "23", "123"]) {
       if (out.length === 2 || (r === S.room && s === S.setup)) continue;
       const c = cfgFor(r, s);
       if (capacity(c)[key] < S.pax) continue;
@@ -283,15 +302,15 @@ function refresh0() {
   const cap = capacity(cfg()), c = count(items, S.chair), chk = checks();
   const headPax = items.filter(i => i.head).reduce((s, i) => s + i.seats.length, 0);
   const placed = S.setup === "coctel" ? S.pax : seated(items);
-  document.querySelectorAll("#rooms button, #studios button, #terrace button").forEach(b => b.setAttribute("aria-pressed", !isTerra(b.dataset.k) || !isTerra(S.room) ? S.room === b.dataset.k : S.room.includes(b.dataset.k)));
-  document.querySelectorAll("#setups button").forEach(b => { b.setAttribute("aria-pressed", !S.blank && b.dataset.k === S.setup); b.disabled = isTerrace(S.room) && NOT_ON_TERRACE.includes(b.dataset.k); });
+  document.querySelectorAll("#rooms button, #studios button, #terrace button, #venues button").forEach(b => b.setAttribute("aria-pressed", !isTerra(b.dataset.k) || !isTerra(S.room) ? S.room === b.dataset.k : S.room.includes(b.dataset.k)));
+  document.querySelectorAll("#setups button").forEach(b => { b.setAttribute("aria-pressed", !S.blank && b.dataset.k === S.setup); b.disabled = notOn(S.room, b.dataset.k); });
   document.querySelectorAll("#extras button").forEach(b => { b.setAttribute("aria-pressed", !!S.extras[b.dataset.k]); b.hidden = b.dataset.k === "head" && S.setup === "imperial" && !S.blank; });
   const bb = bounds(S.room);
   $("addAt").hidden = !hasStage();
-  $("doorLeg").textContent = isStudio(S.room) ? "Puerta" : isTerrace(S.room) ? "Puertas a Terra 3" : "Puerta de servicio";
+  $("doorLeg").textContent = isStudio(S.room) ? "Puerta" : isTerrace(S.room) ? "Puertas a Terra 3" : isOpen(S.room) ? "Acceso" : "Puerta de servicio";
   $("dragHint").textContent = "Arrastra cualquier mueble para recolocarlo" + (hasStage() ? ", también al escenario" : "");
   $("roomInfo").textContent = `${ROOMS[S.room]}: ${((bb.x1 - bb.x0) / 100).toFixed(2).replace(".", ",")} × ${((bb.y1 + slant(S.room)) / 100).toFixed(2).replace(".", ",")}${slant(S.room) ? " / " + (bb.y1 / 100).toFixed(2).replace(".", ",") : ""} m, ${Math.round((bb.x1 - bb.x0) * (bb.y1 + slant(S.room) / 2) / 1e4)} m²`;
-  const sides = isTerrace(S.room) ? ["Fachada de Terra 3", "Lado de la bancada", "Jardinera", "Barra fija"] : isStudio(S.room) ? ["Pared derecha", "Pared izquierda", "Pared superior del plano", "Pared inferior del plano"] : ["Escenario / pantalla (lado Terra 1)", "Pared de ventanas (lado Terra 3)", "Galería superior del plano", "Galería inferior del plano"];
+  const sides = isTerrace(S.room) ? ["Fachada de Terra 3", "Lado de la bancada", "Jardinera", "Barra fija"] : isOpen(S.room) ? ["Lado derecho del plano", "Lado izquierdo del plano", "Lado superior del plano", "Lado inferior del plano"] : isStudio(S.room) ? ["Pared derecha", "Pared izquierda", "Pared superior del plano", "Pared inferior del plano"] : ["Escenario / pantalla (lado Terra 1)", "Pared de ventanas (lado Terra 3)", "Galería superior del plano", "Galería inferior del plano"];
   [...$("front").options].forEach((o, i) => o.textContent = sides[i] + (isStudio(S.room) && o.value === STUDIOS[S.room].front ? " (pantalla)" : ""));
   if (document.activeElement !== $("pax")) $("pax").value = S.pax;
   $("front").value = S.front;
@@ -332,7 +351,7 @@ function refresh0() {
   if (!S.manual && ["teatro", "escuela"].includes(S.setup) && placed > S.pax) notes.push(`Se montan ${placed} para que los dos lados del pasillo queden iguales.`);
   chk.msgs.forEach(t => notes.push(t));
   if (chk.flags.includes(2)) level = 2; else if (chk.flags.includes(1)) level = Math.max(level, 1);
-  if (isTerrace(S.room)) notes.push("Exterior: medidas estimadas (±1 m). Necesita plan de lluvia y confirmar aforo y horario de música.");
+  if (isOpen(S.room)) notes.push(isTerrace(S.room) ? "Exterior: medidas estimadas (±1 m). Necesita plan de lluvia y confirmar aforo y horario de música." : OPEN_NOTE[S.room]);
   if (isStudio(S.room)) notes.push("Medidas del Studio estimadas sobre plano (±30 cm): confirmar antes de vender al límite.");
   for (const [k, label, w, d] of [["stage", "El escenario", S.stageW, S.stageD], ["dance", "La pista", S.danceW, S.danceD]]) {
     const f = frame(S.room, S.front);
@@ -366,6 +385,9 @@ function refresh0() {
     imperial: ["60 cm por comensal", S.wide === 4 ? "4 tableros de ancho, con cabeceras" : "2 tableros de ancho, sin cabeceras"],
     coctel: ["Óptimo 1,2 m² por persona, máximo 1 m²", "Una mesa por cada 12 personas (tope 25)"]
   };
+  if (isOpen(S.room) && !isTerrace(S.room)) Object.assign(R, {
+    coctel: [`Superficie útil ≈ ${Math.round(netArea(S.room))} m² (sin lo no utilizable)`, "Óptimo 1,2 m² por persona, máximo 1 m²", "Una mesa por cada 12 personas (tope 25)"]
+  });
   if (isTerrace(S.room)) Object.assign(R, {
     coctel: [`Superficie útil ≈ ${Math.round(netArea("tz"))} m² (sin lo fijo)`, "Óptimo 1,2 m² por persona, máximo 1 m²", "Una mesa por cada 12 personas (tope 25)"],
     imperial: ["60 cm por comensal", "Solo en la zona despejada junto a la fachada de Terra"]
@@ -402,7 +424,7 @@ const half = i => i.type === "r200" ? [150, 150] : i.type === "r180" ? [140, 140
 function place(it) {
   const b = bounds(S.room), top = slant(S.room), [w, h] = half(it);
   const ok = (x, y) => x - w >= 0 && x + w <= b.x1 && x - w >= b.x0 && y - h >= top * x / b.x1 && y + h <= b.y1 + top
-    && !(isTerrace(S.room) && TERRACE.fixed.some(o => x + w > o.x0 && x - w < o.x1 && y + h > o.y0 && y - h < o.y1))
+    && !(isOpen(S.room) && OPEN[S.room].fixed.some(o => x + w > o.x0 && x - w < o.x1 && y + h > o.y0 && y - h < o.y1))
     && !items.some(o => { const [ow, oh] = half(o); return Math.abs(x - o.x) < w + ow && Math.abs(y - o.y) < h + oh; });
   if (ROUND_ROOM[S.room] && it.type === "r180") { /* primero, las posiciones del montaje real */
     const free = build({ ...cfg(), setup: "gala", extras: {}, p180: 10 }, 40, false)
@@ -438,6 +460,12 @@ for (const k of ["3", "2", "1"]) {
   b.innerHTML = `Terraza<small>≈ ${Math.round(netArea("tz"))} m² útiles</small>`;
   b.onclick = () => { goRoom("tz"); drawOpts(); refresh(); };
   $("terrace").appendChild(b);
+}
+for (const k of ["jr", "jt", "az", "esc"]) {
+  const b = document.createElement("button"); b.dataset.k = k;
+  b.innerHTML = `${ROOMS[k].replace(" (restaurante)", "")}<small>≈ ${Math.round(netArea(k))} m² útiles</small>`;
+  b.onclick = () => { goRoom(k); drawOpts(); refresh(); };
+  $("venues").appendChild(b);
 }
 for (const k of Object.keys(STUDIOS)) {
   const b = document.createElement("button"); b.dataset.k = k;
@@ -584,11 +612,11 @@ $("add").onchange = e => {
 
 /* ---------- tabla de aforos ---------- */
 function drawCaps() {
-  const keys = ["1", "2", "3", "12", "23", "123", "s1", "s2", "s3", "tz"];
+  const keys = ["1", "2", "3", "12", "23", "123", "s1", "s2", "s3", "tz", "jr", "jt", "az", "esc"];
   let h = `<thead><tr><th>Montaje</th>${keys.map(k => `<th>${ROOMS[k]}</th>`).join("")}</tr></thead><tbody>`;
   for (const [s, name] of Object.entries(SETUPS)) {
     h += `<tr><th scope="row">${name}</th>` + keys.map(k => {
-      if (isTerrace(k) && NOT_ON_TERRACE.includes(s)) return "<td>—</td>";
+      if (notOn(k, s)) return "<td>—</td>";
       const c = capacity(cfgFor(k, s));
       return `<td><button data-r="${k}" data-s="${s}" aria-label="${name}, ${ROOMS[k]}: óptimo ${c.opt}, máximo ${c.max}"><b>${c.opt}</b> / <span>${c.max}</span></button></td>`;
     }).join("") + "</tr>";
@@ -635,7 +663,7 @@ function chairPlan() {
 window.App = {
   get S() { return S; }, get items() { return items; }, get view() { return view; },
   chairPlan, setView, setMode, goRoom: k => { goRoom(k); drawOpts(); refresh(); },
-  netArea, capacity, cfgFor, ROOMS, STUDIOS, TERRACE, STUDIO_PLAN, bounds, slant, isTerra, isStudio, isTerrace, SEG, H, DOORS
+  netArea, capacity, cfgFor, ROOMS, STUDIOS, TERRACE, OPEN, isOpen, STUDIO_PLAN, bounds, slant, isTerra, isStudio, isTerrace, SEG, H, DOORS
 };
 
 /* ---------- exportar (A4 apaisado) ---------- */
@@ -672,7 +700,7 @@ $("export").onclick = async () => {
   selected = null; refresh();
   let blob;
   try { blob = await makePNG(); } catch (e) { $("status").innerHTML = "<strong>No se pudo crear la imagen</strong><p>Recarga la página y vuelve a exportar.</p>"; return; }
-  const file = `montaje-${S.blank ? "libre" : S.setup}-${isStudio(S.room) ? "studio-" + S.room[1] : isTerrace(S.room) ? "terraza" : "terra-" + S.room}-${S.blank ? seated(items) : S.pax}pax.png`;
+  const file = `montaje-${S.blank ? "libre" : S.setup}-${isStudio(S.room) ? "studio-" + S.room[1] : isOpen(S.room) ? ROOMS[S.room].toLowerCase().replace(/[^a-z]+/g, "-") : "terra-" + S.room}-${S.blank ? seated(items) : S.pax}pax.png`;
   if (dl) {
     try { await dl.save({ filename: file, data: blob }); return; }
     catch (e) { showPreview(blob, "No se ha descargado. Mantén pulsada la imagen o usa el botón derecho para guardarla."); return; }

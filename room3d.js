@@ -73,6 +73,15 @@ export function createRoom(canvas, holder) {
   function buildShell(room) {
     clear(shell); walls = [];
     const A = window.App;
+    if (A.isOpen(room) && !A.isTerrace(room)) {
+      const T = A.OPEN[room]; floor(T.x, T.y);
+      for (const o of T.fixed) {
+        if (o.k === "void") box(shell, o.x0, o.x1, o.y0, o.y1, .06, MAT.grey);
+        else if (o.k === "bar") { box(shell, o.x0, o.x1, o.y0, o.y1, 1.1, MAT.dark); box(shell, o.x0 - 3, o.x1 + 3, o.y0 - 3, o.y1 + 3, .04, MAT.wood, 1.1); }
+        else box(shell, o.x0, o.x1, o.y0, o.y1, 1.2, MAT.wood);
+      }
+      info = { x0: 0, x1: T.x, y0: 0, y1: T.y, h: 2.4 }; return;
+    }
     if (A.isTerrace(room)) {
       const T = A.TERRACE; floor(T.x, T.y);
       const sh = new THREE.Mesh(new THREE.PlaneGeometry(60, 60), std(0xdfe8dc)); sh.rotation.x = -Math.PI / 2; sh.position.set(T.x * M / 2, -.02, T.y * M / 2); sh.receiveShadow = true; shell.add(sh);

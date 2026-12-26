@@ -4,7 +4,8 @@ const SEG = { 3: [0, 808], 2: [808, 1652], 1: [1652, 2450] };
 const ROOMS = {
   "1": "Terra 1", "2": "Terra 2", "3": "Terra 3",
   "12": "Terra 1 + 2", "23": "Terra 2 + 3", "123": "Terra 1 + 2 + 3",
-  s1: "Studio 1", s2: "Studio 2", s3: "Studio 3", tz: "Terraza"
+  s1: "Studio 1", s2: "Studio 2", s3: "Studio 3", tz: "Terraza",
+  jr: "Jara (restaurante)", jt: "Jara Terrace", az: "Azul Lounge", esc: "Escondido Rooftop"
 };
 /* Terraza contigua a Terra 3 (su pared derecha). cm, estimados a escala sobre el plano del hotel (±1 m). */
 const TERRACE = { x: 2350, y: 2070, fixed: [
@@ -17,13 +18,59 @@ const TERRACE = { x: 2350, y: 2070, fixed: [
 const isTerrace = room => room === "tz";
 const isTerra = room => /^[123]+$/.test(room);
 const NOT_ON_TERRACE = ["escuela", "u"];
-const overFixed = it => TERRACE.fixed.some(o => it.x > o.x0 && it.x < o.x1 && it.y > o.y0 && it.y < o.y1);
+/* Espacios abiertos o de forma libre: un rectángulo envolvente (cm) y lo no utilizable como piezas "fijas". */
+function fromZones(x, y, zones, fixed) { /* lo que no cae en ninguna zona útil se convierte en bloques no utilizables */
+  const c = 25, nx = Math.ceil(x / c), ny = Math.ceil(y / c), out = [];
+  const usable = (i, j) => zones.some(z => (i + .5) * c >= z[0] && (i + .5) * c <= z[2] && (j + .5) * c >= z[1] && (j + .5) * c <= z[3]);
+  let open = [];
+  for (let j = 0; j < ny; j++) {
+    const runs = []; let s = -1;
+    for (let i = 0; i <= nx; i++) { const v = i < nx && !usable(i, j); if (v && s < 0) s = i; if (!v && s >= 0) { runs.push([s, i]); s = -1; } }
+    const next = [];
+    for (const [a, b] of runs) { const m = open.find(o => o.a === a && o.b === b && !o.used); if (m) { m.used = true; m.j1 = j + 1; next.push(m); } else next.push({ a, b, j0: j, j1: j + 1 }); }
+    open.filter(o => !o.used).forEach(o => out.push(o)); open = next; open.forEach(o => o.used = false);
+  }
+  open.forEach(o => out.push(o));
+  return out.map(o => ({ k: "void", x0: o.a * c, x1: Math.min(o.b * c, x), y0: o.j0 * c, y1: Math.min(o.j1 * c, y) })).concat(fixed || []);
+}
+const NO_BASE = { right: 0, left: 0, top: 0, bottom: 0 };
+const whole = (x, y) => ({ x0: 0, x1: x, y0: 0, y1: y });
+/* Jara Terrace: silueta curva del plano aproximada por escalones (huella 14,4 × 17 m) */
+const JT = { x: 1440, y: 1700, fixed: [
+  { k: "void", x0: 0, x1: 280, y0: 0, y1: 1145 }, { k: "void", x0: 280, x1: 560, y0: 0, y1: 860 }, { k: "void", x0: 560, x1: 840, y0: 0, y1: 570 }, { k: "void", x0: 840, x1: 1120, y0: 0, y1: 285 },
+  { k: "void", x0: 0, x1: 230, y0: 1425, y1: 1700 }, { k: "void", x0: 230, x1: 454, y0: 1560, y1: 1700 }
+] };
+/* Jara (restaurante): huella del plano general 32 × 20,6 m; se descuenta una banda de servicio al sur (estimada) */
+const JR = { x: 3200, y: 2060, fixed: [{ k: "service", x0: 0, x1: 3200, y0: 1700, y1: 2060 }] };
+/* Azul Lounge: huella del plano general (sin plano de detalle) */
+const AZ = { x: 950, y: 2130, fixed: [] };
+/* Escondido Rooftop: 5 plataformas (plano de plataformas, 1 px = 3,2 cm; origen en la plataforma 5). Estimado, sin cotas. */
+const px = (a, b, c, d) => [(a - 100) * 3.2, (b - 70) * 3.2, (c - 100) * 3.2, (d - 70) * 3.2];
+const ESC_ZONES = [
+  px(990, 395, 1290, 458), px(1195, 318, 1305, 395), px(1000, 458, 1180, 535),          /* plataforma 1 */
+  px(740, 255, 960, 490),                                                              /* plataforma 2 */
+  px(600, 185, 785, 445),                                                              /* plataforma 3 */
+  px(420, 140, 590, 400), px(245, 170, 495, 218),                                      /* plataforma 4 */
+  px(100, 70, 345, 170)                                                                /* plataforma 5 */
+];
+const escBox = (...r) => { const [a, b, c, d] = px(...r); return { x0: a, y0: b, x1: c, y1: d }; };
+const ESC = { x: 3870, y: 1490, fixed: [{ k: "bar", ...escBox(860, 315, 965, 392) }, { k: "service", ...escBox(965, 315, 1190, 395) }] };
+ESC.fixed = fromZones(ESC.x, ESC.y, ESC_ZONES, ESC.fixed);
+const OPEN = {
+  tz: { ...TERRACE, base: { right: 0, left: 200, top: 605, bottom: 440 }, clear: { x0: 960, x1: 2350, y0: 620, y1: 1620 } },
+  jt: { ...JT, no: ["imperial"], base: NO_BASE, clear: whole(JT.x, JT.y) },
+  jr: { ...JR, base: NO_BASE, clear: whole(JR.x, JR.y) },
+  az: { ...AZ, base: NO_BASE, clear: whole(AZ.x, AZ.y) },
+  esc: { ...ESC, no: ["imperial", "teatro"], base: NO_BASE, clear: whole(ESC.x, ESC.y) }
+};
+const isOpen = room => room in OPEN;
+const notOn = (room, s) => isOpen(room) && (NOT_ON_TERRACE.includes(s) || (OPEN[room].no || []).includes(s));
+const overFixed = (it, room = "tz") => OPEN[room].fixed.some(o => it.x > o.x0 && it.x < o.x1 && it.y > o.y0 && it.y < o.y1);
 /* fondo que ya ocupa lo fijo en cada orientación, y zona despejada para mesas imperiales */
-const BASE_FRONT = { right: 0, left: 200, top: 605, bottom: 440 };
-const CLEAR = { x0: 960, x1: 2350, y0: 620, y1: 1620 };
 const netArea = room => {
-  if (!isTerrace(room)) { const b = bounds(room); return (b.x1 - b.x0) * b.y1 / 1e4; }
-  return (TERRACE.x * TERRACE.y - TERRACE.fixed.reduce((t, o) => t + (o.x1 - o.x0) * (o.y1 - o.y0), 0)) / 1e4;
+  if (!isOpen(room)) { const b = bounds(room); return (b.x1 - b.x0) * b.y1 / 1e4; }
+  const T = OPEN[room];
+  return (T.x * T.y - T.fixed.reduce((t, o) => t + (o.x1 - o.x0) * (o.y1 - o.y0), 0)) / 1e4;
 };
 /* Studios: cm, estimados a escala sobre plano (±30 cm), pendientes de medir. x horizontal, y vertical. */
 const STUDIOS = { s1: { x: 640, y: 590, front: "top" }, s2: { x: 640, y: 400, front: "right" }, /* pared superior inclinada: 8,40 m a la izquierda y 7,65 m a la derecha; se monta en el rectángulo útil */
@@ -42,7 +89,7 @@ const HOUSE_MAX = { "123": 280 };
 
 const DOORS = [[161, 180], [509, 180], [1102, 251], [1764, 180], [2112, 180]];
 function bounds(room) {
-  if (isTerrace(room)) return { x0: 0, x1: TERRACE.x, y0: 0, y1: TERRACE.y };
+  if (isOpen(room)) return { x0: 0, x1: OPEN[room].x, y0: 0, y1: OPEN[room].y };
   if (isStudio(room)) return { x0: 0, x1: STUDIOS[room].x, y0: 0, y1: STUDIOS[room].y };
   const xs = room.split("").map(s => SEG[s]);
   return { x0: Math.min(...xs.map(a => a[0])), x1: Math.max(...xs.map(a => a[1])), y0: 0, y1: H };
@@ -83,9 +130,9 @@ const hits = (u, v, r, o) => {
 
 function extrasItems(cfg, f) {
   const items = [], obst = [], e = cfg.extras;
-  const terr = isTerrace(cfg.room);
-  let front = terr ? BASE_FRONT[cfg.front] : 0, back = 0, side = 0;
-  if (terr) for (const o of TERRACE.fixed) { /* lo fijo, pasado al marco local */
+  const terr = isOpen(cfg.room);
+  let front = terr ? OPEN[cfg.room].base[cfg.front] : 0, back = 0, side = 0;
+  if (terr) for (const o of OPEN[cfg.room].fixed) { /* lo fijo, pasado al marco local */
     const uv = (x, y) => ({ right: [f.D - x, y], left: [x, f.W - y], top: [y, x], bottom: [f.D - y, f.W - x] })[cfg.front];
     const [a, b] = [uv(o.x0, o.y0), uv(o.x1, o.y1)];
     obst.push({ u0: Math.min(a[0], b[0]), u1: Math.max(a[0], b[0]), v0: Math.min(a[1], b[1]), v1: Math.max(a[1], b[1]), fixed: true });
@@ -160,14 +207,14 @@ function extrasItems(cfg, f) {
     back = Math.max(back, 110);
   }
   /* al aire libre las redondas aprovechan los laterales del escenario y la pista */
-  const roundFront = terr && !e.head ? BASE_FRONT[cfg.front] : front;
+  const roundFront = terr && !e.head ? OPEN[cfg.room].base[cfg.front] : front;
   return { items, obst, front, roundFront, back, side };
 }
 function gueridons(cfg, f) {
   if (!cfg.extras.gueridon) return [];
   return [[40, 40], [40, f.W - 40], [f.D - 40, 40], [f.D - 40, f.W - 40]]
     .map(([u, v]) => item("gueridon", f.pt(u, v), { w: 60, h: 60, label: "G" }))
-    .filter(i => !isTerrace(cfg.room) || !overFixed(i));
+    .filter(i => !isOpen(cfg.room) || !overFixed(i, cfg.room));
 }
 
 /* posiciones para mesas redondas: rejilla y tresbolillo, se queda con la mayor */
@@ -343,8 +390,8 @@ function buildU(cfg, f, ex, N, tight) {
 function buildImperial(cfg, f, ex, N, tight, room, front) {
   const wide = cfg.wide, tw = wide * 45;
   let b = bounds(room);
-  if (isTerrace(room)) { /* mesas largas solo en la zona despejada */
-    const c = CLEAR; b = { x0: c.x0, x1: c.x1, y0: c.y0, y1: c.y1 };
+  if (isOpen(room)) { /* mesas largas solo en la zona despejada */
+    const c = OPEN[room].clear; b = { x0: c.x0, x1: c.x1, y0: c.y0, y1: c.y1 };
   } else if (ex.front) { /* descontar escenario o pista del frente */
     const fr = frame(room, front), p = fr.pt(ex.front, 0), q = fr.pt(fr.D, fr.W);
     b = { x0: Math.min(p.x, q.x), x1: Math.max(p.x, q.x), y0: Math.min(p.y, q.y), y1: Math.max(p.y, q.y) };
@@ -410,7 +457,7 @@ const seated = items => items.filter(i => !i.head).reduce((s, i) => s + i.seats.
 function build(cfg, N, tight) {
   const front = cfg.front, f = frame(cfg.room, front), ex = extrasItems(cfg, f);
   const fn = { gala: buildRounds, cabaret: buildRounds, teatro: buildTheatre, escuela: buildSchool, u: buildU, imperial: buildImperial, coctel: buildCocktail }[cfg.setup];
-  if (isTerrace(cfg.room) && NOT_ON_TERRACE.includes(cfg.setup)) return [];
+  if (notOn(cfg.room, cfg.setup)) return [];
   const main = fn(cfg, f, ex, N, tight, cfg.room, front);
   const all = ex.items.concat(main, gueridons(cfg, f));
   if (slant(cfg.room)) all.forEach(i => i.y += slant(cfg.room));
@@ -472,4 +519,4 @@ function count(items, chair = "green") {
   c[other] = c.chairs - c[chair];
   return c;
 }
-if (typeof module !== "undefined") module.exports = { build, capacity, count, seated, ROOMS, SETUPS, PER, STUDIOS, bounds, TERRACE, netArea, overFixed, slant, extrasOnly, ROUND_ROOM };
+if (typeof module !== "undefined") module.exports = { build, capacity, count, seated, ROOMS, SETUPS, PER, STUDIOS, bounds, TERRACE, OPEN, isOpen, notOn, netArea, overFixed, slant, extrasOnly, ROUND_ROOM };
