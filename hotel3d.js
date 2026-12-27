@@ -56,10 +56,10 @@ renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure
 const scene = new THREE.Scene();
 { // cielo en degradado, del azul al blanco calido del horizonte
   const cv = document.createElement("canvas"); cv.width = 4; cv.height = 256; const g = cv.getContext("2d"), gr = g.createLinearGradient(0, 0, 0, 256);
-  gr.addColorStop(0, "#9cc7e2"); gr.addColorStop(.55, "#cfe3ee"); gr.addColorStop(1, "#f3ecde"); g.fillStyle = gr; g.fillRect(0, 0, 4, 256);
+  gr.addColorStop(0, "#0a1214"); gr.addColorStop(.55, "#17302e"); gr.addColorStop(1, "#5b4a33"); g.fillStyle = gr; g.fillRect(0, 0, 4, 256);
   const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; scene.background = t;
 }
-scene.fog = new THREE.Fog(0xe3ecee, 420, 900);
+scene.fog = new THREE.Fog(0x15221f, 420, 900);
 const camera = new THREE.PerspectiveCamera(38, 1, 1, 1500);
 const controls = new OrbitControls(camera, canvas);
 controls.enableDamping = true; controls.dampingFactor = .09; controls.maxPolarAngle = Math.PI / 2 - .03; controls.minDistance = 12; controls.maxDistance = 520; controls.screenSpacePanning = false;

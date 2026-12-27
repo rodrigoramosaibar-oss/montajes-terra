@@ -60,8 +60,9 @@ const esc = t => String(t).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;",
 /* ---------- dibujo ---------- */
 let chairKind = "sage";
 const CHAIR = { sage: ["#8ea58a", "#2c3234", "#6e8669"], yellow: ["#e8b923", "#f4efe6", "#c99a0c"], rattan: ["#c9a878", "#7a5f3a", "#a98a5c"] };
-const chair = (s, white) => { const [c, st, bk] = CHAIR[chairKind]; return `<g transform="translate(${s.x} ${s.y}) rotate(${s.a})${white ? " scale(.82 .8)" : ""}"><rect x="-21" y="-19" width="42" height="40" rx="11" fill="${white ? "#ffffff" : c}" stroke="${white ? "#63706b" : st}" stroke-width="3"/><rect x="-21" y="-27" width="42" height="10" rx="5" fill="${white ? "#63706b" : bk}"/></g>`; };
-const txt = (x, y, t, size, fill, extra = "") => `<text x="${x}" y="${y}" font-family="Jost, Helvetica Neue, Arial, sans-serif" font-size="${size}" fill="${fill}" text-anchor="middle" dominant-baseline="central" ${extra}>${esc(t)}</text>`;
+const chair = (s, white) => { const [c, st, bk] = CHAIR[chairKind]; return `<g transform="translate(${s.x} ${s.y}) rotate(${s.a})${white ? " scale(.82 .8)" : ""}"><rect x="-21" y="-19" width="42" height="40" rx="11" fill="${white ? "#f6f3ec" : c}" stroke="${white ? "#7d8a85" : st}" stroke-width="3"/><rect x="-14" y="-12" width="28" height="22" rx="8" fill="#fff" opacity="${white ? .55 : .16}"/><rect x="-21" y="-27" width="42" height="10" rx="5" fill="${white ? "#7d8a85" : bk}"/></g>`; };
+let night = false;
+const txt = (x, y, t, size, fill, extra = "") => `<text x="${x}" y="${y}" font-family="Inter, ui-sans-serif, system-ui, Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="${size}" fill="${fill}" text-anchor="middle" dominant-baseline="central" ${extra}>${esc(t)}</text>`;
 
 const metres = cm => String(+(cm / 100).toFixed(2)).replace(".", ",");
 
@@ -70,10 +71,11 @@ function shape(it, label) {
   switch (it.type) {
     case "r180": case "r200": {
       const r = it.type === "r200" ? 100 : 90;
-      return `<circle r="${r}" fill="#fffdf9" stroke="#8a7a5c" stroke-width="4"/><circle r="${r - 14}" fill="none" stroke="#e6dcc6" stroke-width="3"/>`;
+      const plates = (it.seats || []).map(p => { const d = Math.hypot(p.x, p.y) || 1, k = (r - 30) / d; return `<circle cx="${(p.x * k).toFixed(1)}" cy="${(p.y * k).toFixed(1)}" r="14" fill="#fff" stroke="#cdbf9f" stroke-width="3"/><circle cx="${(p.x * k).toFixed(1)}" cy="${(p.y * k).toFixed(1)}" r="7" fill="none" stroke="#e3d9c2" stroke-width="2"/>`; }).join("");
+      return `<circle r="${r}" fill="url(#linen)" stroke="#a89468" stroke-width="4"/><circle r="${r - 9}" fill="none" stroke="#e1d6bd" stroke-width="3"/>${plates}`;
     }
-    case "cocktail": return `<circle r="45" fill="#fffdf9" stroke="#8a7a5c" stroke-width="4"/>`;
-    case "board": return `<rect x="-90" y="-22.5" width="180" height="45" fill="#fffdf9" stroke="#8a7a5c" stroke-width="4"/>`;
+    case "cocktail": return `<circle r="45" fill="url(#linen)" stroke="#a89468" stroke-width="4"/><circle cx="0" cy="0" r="9" fill="#d8b574"/>`;
+    case "board": return `<rect x="-90" y="-22.5" width="180" height="45" rx="3" fill="url(#linen)" stroke="#a89468" stroke-width="4"/>`;
     case "imperial": {
       let g = `<rect x="${-w / 2}" y="${-h / 2}" width="${w}" height="${h}" fill="#fffdf9" stroke="#8a7a5c" stroke-width="4"/>`;
       const x = it.along === "x", L = x ? w : h, head = it.boards > it.segs * it.wide ? 45 : 0;
@@ -108,13 +110,13 @@ function drawItem(it, idx, num, greenLeft, flag, sel) {
   const mark = (stroke, dash, pad) => round
     ? `<circle r="${(it.type === "r200" ? 100 : it.type === "r180" ? 90 : 45) + pad}" fill="none" stroke="${stroke}" stroke-width="9" ${dash}/>`
     : `<rect x="${-hw - pad / 3}" y="${-hh - pad / 3}" width="${(hw + pad / 3) * 2}" height="${(hh + pad / 3) * 2}" rx="12" fill="none" stroke="${stroke}" stroke-width="9" ${dash}/>`;
-  return `<g class="mv" data-i="${idx}" transform="translate(${it.x} ${it.y})"><g transform="rotate(${r})"><rect x="${-hw}" y="${-hh}" width="${hw * 2}" height="${hh * 2}" fill="transparent"/>${seats}${shape(it)}${flag ? mark(flag === 2 ? "#b23a2e" : "#d08a12", "", 6) : ""}${sel ? mark("#b9863f", 'stroke-dasharray="22 12"', 40) : ""}</g></g>${extra ? `<g pointer-events="none">${extra}</g>` : ""}`;
+  return `<g class="mv" data-i="${idx}" style="--i:${idx}" transform="translate(${it.x} ${it.y})"><g transform="rotate(${r})"><rect x="${-hw}" y="${-hh}" width="${hw * 2}" height="${hh * 2}" fill="transparent"/>${seats}${night ? `<circle r="${round ? (it.type === "r200" ? 100 : it.type === "r180" ? 90 : 45) + 70 : Math.max(hw, hh) + 50}" fill="url(#pool)"/>` : ""}<g filter="url(#tsh)">${shape(it)}</g>${flag ? mark(flag === 2 ? "#b23a2e" : "#d08a12", "", 6) : ""}${sel ? mark("#b9863f", 'stroke-dasharray="22 12"', 40) : ""}</g></g>${extra ? `<g pointer-events="none">${extra}</g>` : ""}`;
 }
 
 /* encuadre del plano: el de Terra es fijo; los Studios se centran con la misma proporción */
 function viewBox(room) {
   if (isTerra(room)) return "-110 -240 3010 1930";
-  const sp = isStudio(room) ? STUDIOS[room] : OPEN[room], x = sp.x, y = sp.y + slant(room), w = Math.max(x + 260, (y + 260) * 1.56), h = w / 1.56;
+  const sp = isStudio(room) ? STUDIOS[room] : OPEN[room], x = sp.x, y = sp.y + slant(room), w = Math.max(x + 380, (y + 380) * 1.56), h = w / 1.56;
   return `${(x - w) / 2} ${(y - h) / 2 - 20} ${w} ${h}`;
 }
 const STUDIO_PLAN = { /* puertas, ventanas y pantalla según plano */
@@ -188,22 +190,22 @@ function shapedLayer(room) {
   }
   for (const o of D.items) {
     const w = o.x1 - o.x0, hh = o.y1 - o.y0;
-    if (o.k === "col") { g += `<rect x="${o.x0}" y="${o.y0}" width="${w}" height="${hh}" rx="6" fill="#9aa6a1"/>`; continue; }
-    const fill = { buffet: "#ecd7b0", service: "#e0dccd", bar: "#d8c59c", stairs: "#e4e1d6", block: "#e0dccd", planter: "#d4e0c8", square: "#d4e0c8", bench: "#d9d2c0" }[o.k] || "#e0dccd";
+    if (o.k === "col") { g += `<rect x="${o.x0}" y="${o.y0}" width="${w}" height="${hh}" rx="6" fill="#b6bdb9" stroke="#8f9894"/>`; continue; }
+    const fill = { buffet: "#ecd7b0", service: "url(#f_fix)", bar: "#d8c59c", stairs: "#e4e1d6", block: "url(#f_fix)", planter: "#d4e0c8", square: "#d4e0c8", bench: "#d9d2c0" }[o.k] || "url(#f_fix)";
     g += `<rect x="${o.x0}" y="${o.y0}" width="${w}" height="${hh}" rx="10" fill="${fill}" stroke="#a89f86" stroke-width="6"/>`;
     if (o.k === "stairs") { const n = 5, st = hh / n; for (let i = 1; i < n; i++) g += `<path d="M${o.x0} ${o.y0 + i * st}H${o.x1}" stroke="#bdb8a6" stroke-width="5"/>`; }
     const lbl = o.name || { buffet: "Buffet", service: "Servicio", bar: "Barra", block: "Zona fija", planter: "Jardinera", square: "Fijo", bench: "Bancada" }[o.k];
-    if (lbl && Math.min(w, hh) > 110) g += txt((o.x0 + o.x1) / 2, (o.y0 + o.y1) / 2, lbl, 30, "#4a3f22", 'font-weight="700"');
+    if (lbl && Math.min(w, hh) > 110) g += txt((o.x0 + o.x1) / 2, (o.y0 + o.y1) / 2, lbl, 30, "#6b6350", 'font-weight="600"');
   }
   g += OL.map(o => `<path d="${smooth ? smoothPath(o) : polyPath(o)}" fill="none" stroke="#14302a" stroke-width="12" stroke-linejoin="round"/>`).join("");
-  return g + txt(x / 2, -60, `${ROOMS[room]}   ≈ ${metres(x)} × ${metres(y)} m   ·   ${Math.round(netArea(room))} m² útiles`, Math.max(34, x / Math.max(48, ROOMS[room].length * 1.15)), "#14302a", 'font-weight="800"');
+  return g + txt(x / 2, -60, `${ROOMS[room]}   ≈ ${metres(x)} × ${metres(y)} m   ·   ${Math.round(netArea(room))} m² útiles`, Math.max(34, x / Math.max(48, ROOMS[room].length * 1.15)), "#14302a", 'font-weight="600"');
 }
 function openLayer(room) {
   const T = OPEN[room], x = T.x, y = T.y;
   if (T.draw) return shapedLayer(room);
   let g = `<rect width="${x}" height="${y}" fill="${floorOf(room)}"/>`;
   for (const o of T.fixed) {
-    const fill = { void: "url(#f_void)", service: "#e0dccd", bar: "#d8c59c", planter: "#d4e0c8", col: "#9aa6a1", block: "#e0dccd", buffet: "#ecd7b0", stairs: "#e4e1d6", pool: "#aee0f4" }[o.k] || "#cfd6d2";
+    const fill = { void: "url(#f_void)", service: "url(#f_fix)", bar: "#d8c59c", planter: "#d4e0c8", col: "#9aa6a1", block: "url(#f_fix)", buffet: "#ecd7b0", stairs: "#e4e1d6", pool: "#aee0f4" }[o.k] || "#cfd6d2";
     g += `<rect x="${o.x0}" y="${o.y0}" width="${o.x1 - o.x0}" height="${o.y1 - o.y0}" rx="${o.k === "col" ? 6 : 0}" fill="${fill}"${o.k === "void" ? ' opacity=".85"' : ""}/>`;
     if (o.k === "stairs") { const n = 5, h = (o.y1 - o.y0) / n; for (let i = 1; i < n; i++) g += `<path d="M${o.x0} ${o.y0 + i * h}H${o.x1}" stroke="#bdb8a6" stroke-width="5"/>`; }
     if (o.k === "pool") g += `<rect x="${o.x0}" y="${o.y0}" width="${o.x1 - o.x0}" height="${o.y1 - o.y0}" fill="none" stroke="#5aa9cf" stroke-width="8"/>`;
@@ -218,13 +220,14 @@ function openLayer(room) {
 function roomLayer(room) {
   const inRoom = k => room.includes(k);
   let g = `<defs><pattern id="grid" width="100" height="100" patternUnits="userSpaceOnUse"><path d="M100 0H0V100" fill="none" stroke="#e4e1d6" stroke-width="2"/></pattern>
-<pattern id="f_carpet" width="100" height="100" patternUnits="userSpaceOnUse"><rect width="100" height="100" fill="#d3d8c6"/><path d="M100 0H0V100" fill="none" stroke="#bfc7ae" stroke-width="3"/><path d="M50 0V100M0 50H100" stroke="#c9d0b9" stroke-width="1.5"/></pattern>
-<pattern id="f_check" width="120" height="120" patternUnits="userSpaceOnUse"><rect width="120" height="120" fill="#f4eee4"/><rect width="60" height="60" fill="#e6c9b5"/><rect x="60" y="60" width="60" height="60" fill="#e6c9b5"/><path d="M0 0H120V120H0Z" fill="none" stroke="#fff" stroke-opacity=".35" stroke-width="2"/></pattern>
-<pattern id="f_void" width="40" height="40" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="40" height="40" fill="#ecebe6"/><path d="M0 0V40" stroke="#d3d1c9" stroke-width="5"/></pattern>
-<pattern id="f_stone" width="90" height="90" patternUnits="userSpaceOnUse"><rect width="90" height="90" fill="#ece3d1"/><path d="M90 0H0V90" fill="none" stroke="#d6cab2" stroke-width="2.5"/></pattern>
+<pattern id="f_carpet" width="100" height="100" patternUnits="userSpaceOnUse"><rect width="100" height="100" fill="#e9ede4"/><path d="M100 0H0V100" fill="none" stroke="#d9dfd1" stroke-width="2"/></pattern>
+<pattern id="f_check" width="120" height="120" patternUnits="userSpaceOnUse"><rect width="120" height="120" fill="#f4eee4"/><rect width="60" height="60" fill="#eee3d6"/><rect x="60" y="60" width="60" height="60" fill="#eee3d6"/><path d="M0 0H120V120H0Z" fill="none" stroke="#fff" stroke-opacity=".35" stroke-width="2"/></pattern>
+<pattern id="f_fix" width="14" height="14" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="14" height="14" fill="#ece8dd"/><path d="M0 0V14" stroke="#d6d0c0" stroke-width="2"/></pattern>
+<pattern id="f_void" width="40" height="40" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="40" height="40" fill="#efeee9"/><path d="M0 0V40" stroke="#d9d7cf" stroke-width="3"/></pattern>
+<pattern id="f_stone" width="90" height="90" patternUnits="userSpaceOnUse"><rect width="90" height="90" fill="#f1ece1"/><path d="M90 0H0V90" fill="none" stroke="#e5dece" stroke-width="2"/></pattern>
 <pattern id="f_wood" width="200" height="40" patternUnits="userSpaceOnUse"><rect width="200" height="40" fill="#e4cfa9"/><path d="M0 0H200M0 20H200" stroke="#cfb78b" stroke-width="2"/><path d="M60 0V20M140 20V40" stroke="#cfb78b" stroke-width="2"/></pattern>
 <pattern id="f_terrazzo" width="140" height="140" patternUnits="userSpaceOnUse"><rect width="140" height="140" fill="#efe8d9"/><g fill="#b9a98a" opacity=".55"><circle cx="20" cy="30" r="4"/><circle cx="75" cy="12" r="3"/><circle cx="110" cy="52" r="5"/><circle cx="45" cy="88" r="4"/><circle cx="96" cy="112" r="3"/><circle cx="14" cy="124" r="4"/></g><g fill="#7e8f78" opacity=".45"><circle cx="58" cy="50" r="3"/><circle cx="125" cy="100" r="4"/><circle cx="30" cy="62" r="2.5"/></g><path d="M140 0H0V140" fill="none" stroke="#d9cfb9" stroke-width="2"/></pattern>
-<pattern id="f_zellige" width="80" height="80" patternUnits="userSpaceOnUse"><rect width="80" height="80" fill="#efe6d3"/><path d="M80 0H0V80" fill="none" stroke="#dccfb3" stroke-width="2"/><rect x="34" y="34" width="12" height="12" fill="#5f7d5a" opacity=".16" transform="rotate(45 40 40)"/></pattern><pattern id="parquet" width="60" height="60" patternUnits="userSpaceOnUse"><rect width="60" height="60" fill="#e9d2a8"/><path d="M0 0H60M0 30H60M30 0V30M0 30V60" stroke="#c9a96f" stroke-width="3" fill="none"/></pattern></defs>`;
+<pattern id="f_zellige" width="80" height="80" patternUnits="userSpaceOnUse"><rect width="80" height="80" fill="#f3eee2"/><path d="M80 0H0V80" fill="none" stroke="#e6dfcd" stroke-width="2"/></pattern><pattern id="parquet" width="60" height="60" patternUnits="userSpaceOnUse"><rect width="60" height="60" fill="#e9d2a8"/><path d="M0 0H60M0 30H60M30 0V30M0 30V60" stroke="#c9a96f" stroke-width="3" fill="none"/></pattern></defs>`;
   if (isStudio(room)) return g + studioLayer(room);
   if (isTerrace(room)) return g + terraceLayer();
   if (isOpen(room)) return g + openLayer(room);
@@ -257,6 +260,17 @@ function roomLayer(room) {
   }
   g += `<path d="M2450 154V250" stroke="#b9863f" stroke-width="28"/>`;
   return g;
+}
+
+
+/* cotas del espacio: línea fina con remates y medida */
+function dimsLayer(room) {
+  let x, y;
+  if (isTerra(room)) return "";
+  if (isStudio(room)) { x = STUDIOS[room].x; y = STUDIOS[room].y + slant(room); } else if (isTerrace(room)) { x = TERRACE.x; y = TERRACE.y; } else { x = OPEN[room].x; y = OPEN[room].y; }
+  const d = 90, t = 24, c = "#8a908c", sz = +viewBox(room).split(" ")[2] / 80;
+  return `<g class="dim" stroke="${c}" fill="none"><path d="M0 ${y + d}H${x}M0 ${y + d - t}V${y + d + t}M${x} ${y + d - t}V${y + d + t}"/><path d="M${x + d} 0V${y}M${x + d - t} 0H${x + d + t}M${x + d - t} ${y}H${x + d + t}"/></g>`
+    + txt(x / 2, y + d + sz * .95, metres(x) + " m", sz, c, 'font-weight="500"') + txt(x + d + sz * .95, y / 2, metres(y) + " m", sz, c, `font-weight="500" transform="rotate(90 ${x + d + sz * .95} ${y / 2})"`);
 }
 
 /* ---------- comprobaciones ---------- */
@@ -338,7 +352,8 @@ function keepStage() {
 
 function regen() { if (S.blank) { items = S.manual = S.manual || []; return; } S.manual = null; selected = null; items = build(cfg(), S.pax, false); if (seated(items) < Math.min(S.pax, capacity(cfg()).max) && !stand(S.setup)) { const t = build(cfg(), S.pax, true); if (seated(t) > seated(items)) items = t; } keepStage(); }
 
-function planSVG(flags, sel) {
+function planSVG(flags, sel, dark = false) {
+  night = dark;
   chairKind = parseSel(S.room).az.length > 1 ? "sage" : ["esc", "pi", "pn", "gs", "gi", "at", "jt", "pc"].includes(S.room) ? ({ esc: "yellow", jt: "rattan", at: "rattan" }[S.room] || "rattan") : "sage";
   const green = { n: STOCK[S.chair] };
   let num = 0;
@@ -350,17 +365,25 @@ function planSVG(flags, sel) {
   const f = frame(S.room, S.front), far = it => { const o = f.pt(0, f.W / 2); return S.front === "right" || S.front === "left" ? Math.abs(it.x - o.x) : Math.abs(it.y - o.y); };
   const greens = {};
   items.map((it, i) => i).sort((a, b) => far(items[a]) - far(items[b])).forEach(i => { greens[i] = { n: green.n }; green.n -= items[i].seats.length; });
-  return roomLayer(S.room) + items.map((it, i) => [it, i]).sort((a, b) => layer(a[0].type) - layer(b[0].type))
+  const defs = `<defs><radialGradient id="linen" cx="38%" cy="34%" r="80%"><stop offset="0" stop-color="#ffffff"/><stop offset=".7" stop-color="#fbf6ea"/><stop offset="1" stop-color="#ece1c8"/></radialGradient>
+<radialGradient id="pool"><stop offset="0" stop-color="#f1d9a0" stop-opacity=".16"/><stop offset=".65" stop-color="#f1d9a0" stop-opacity=".05"/><stop offset="1" stop-color="#f1d9a0" stop-opacity="0"/></radialGradient>
+<filter id="tsh" filterUnits="userSpaceOnUse" x="-400" y="-400" width="800" height="800"><feDropShadow dx="0" dy="${dark ? 10 : 6}" stdDeviation="${dark ? 11 : 7}" flood-color="#000" flood-opacity="${dark ? .6 : .28}"/></filter>
+<filter id="nightF" filterUnits="userSpaceOnUse" x="-20000" y="-20000" width="60000" height="60000" color-interpolation-filters="sRGB"><feColorMatrix type="matrix" values=".333 -.667 -.667 0 1  -.667 .333 -.667 0 1  -.667 -.667 .333 0 1  0 0 0 1 0"/><feColorMatrix type="saturate" values=".85"/></filter></defs>`;
+  const arch = roomLayer(S.room) + dimsLayer(S.room);
+  const body = items.map((it, i) => [it, i]).sort((a, b) => layer(a[0].type) - layer(b[0].type))
     .map(([it, i]) => drawItem(it, i, label[i], greens[i], flags[i], sel === i)).join("");
+  return defs + (dark ? `<g filter="url(#nightF)">${arch}</g>` : arch) + body;
 }
 
 function drawPlan() {
   const { flags } = checks();
+  const sig = [S.room, S.setup, S.pax, S.blank].join("|");
+  if (sig !== drawPlan.sig) { drawPlan.sig = sig; $("plan").classList.add("anim"); clearTimeout(drawPlan.t); drawPlan.t = setTimeout(() => $("plan").classList.remove("anim"), 1900); }
   $("plan").setAttribute("viewBox", viewBox(S.room));
-  $("plan").innerHTML = planSVG(flags, selected);
+  $("plan").innerHTML = planSVG(flags, selected, true);
 }
 
-function refresh() { refresh0(); if (window.App && App.onRefresh) App.onRefresh(); }
+function refresh() { refresh0(); updateHero(); if (window.App && App.onRefresh) App.onRefresh(); }
 function refresh0() {
   const cap = capacity(cfg()), c = count(items, S.chair), chk = checks();
   const headPax = items.filter(i => i.head).reduce((s, i) => s + i.seats.length, 0);
@@ -393,7 +416,7 @@ function refresh0() {
     const head = !items.length ? "Espacio vacío" : lv === 2 ? "Revisa el montaje" : lv === 1 ? "Montaje libre: va justo" : "Montaje libre";
     const sub = !items.length ? "Elige un montaje o añade muebles uno a uno." : "Aforo sin validar: elige un montaje para comprobarlo.";
     $("status").className = "status " + (!items.length ? "free" : ["free", "warn", "bad"][lv]);
-    $("status").innerHTML = `<div class="msg"><strong>${head}</strong><b>${sub}</b><ul>${free.map(n => `<li>${esc(n)}</li>`).join("")}</ul></div>` + (chairs ? `<div class="num"><em>${chairs}</em><span>pax</span></div>` : "");
+    $("status").innerHTML = `<div class="msg"><strong>${head}</strong><b>${sub}</b><ul>${free.map(n => `<li>${esc(n)}</li>`).join("")}</ul></div>` + (chairs ? `<div class="num" style="--p:0"><div class="ring"><em>${chairs}</em><span>pax</span></div></div>` : "");
     $("syncPax").hidden = true;
   } else {
   let level = S.pax <= cap.opt ? 0 : S.pax <= cap.max ? 1 : 2;
@@ -429,7 +452,11 @@ function refresh0() {
   $("status").innerHTML = `<div class="sem" aria-hidden="true">${[2, 1, 0].map(k => `<i class="l${k}${k === level ? " on" : ""}"></i>`).join("")}</div>`
     + `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="${L[3]}"/></svg>`
     + `<div class="msg"><strong>${L[1]}</strong><b>${L[2]}</b><ul>${notes.map(n => `<li>${esc(n)}</li>`).join("")}</ul>${level === 2 ? alternatives() : ""}</div>`
-    + `<div class="num"><em>${S.pax}</em><span>pax</span><small>Verde hasta ${cap.opt}<br>Máximo ${cap.max}</small></div>`;
+    + `<div class="num" style="--p:${Math.min(1, S.pax / cap.max).toFixed(3)};--o:${(cap.opt / cap.max).toFixed(3)}"><div class="ring"><em>${S.pax}</em><span>pax</span></div><small>Óptimo ${cap.opt} · Máx. ${cap.max}</small></div>`;
+  { const n = $("status").querySelector(".num"), em = n && n.querySelector("em"); if (n && em) {
+    const p = n.style.getPropertyValue("--p"), v = +em.textContent, t0 = performance.now(); n.style.setProperty("--p", 0);
+    requestAnimationFrame(() => requestAnimationFrame(() => n.style.setProperty("--p", p)));
+    const tick = t => { const k = Math.min(1, (t - t0) / 700); em.textContent = Math.round(v * (1 - Math.pow(1 - k, 3))); if (k < 1) requestAnimationFrame(tick); }; requestAnimationFrame(tick); } }
   $("status").querySelectorAll("[data-alt]").forEach(b => b.onclick = () => { const [room, setup] = b.dataset.alt.split("|"), pax = S.pax, extras = { ...S.extras }; goRoom(room); apply(() => { Object.assign(S, { blank: false, setup, pax, extras }, PER[S.chair]); }); });
 
   $("syncPax").hidden = stand(S.setup) || !S.manual || placed === S.pax || !placed;
@@ -731,7 +758,7 @@ function setView(v) {
   view = v;
   $("viewHotel").hidden = v !== "hotel"; $("viewPlan").hidden = v !== "plan"; $("viewCap").hidden = v !== "cap";
   for (const [id, k] of [["tabHotel", "hotel"], ["tabPlan", "plan"], ["tabCap", "cap"]]) $(id).setAttribute("aria-selected", v === k);
-  $("export").hidden = v !== "plan";
+  $("export").hidden = v !== "plan"; $("presentBtn").hidden = v !== "plan"; if (v !== "plan") document.body.classList.remove("present");
   if (v === "cap") drawCaps();
   if (v === "plan") setMode(mode3d);
   window.scrollTo(0, 0);
@@ -815,3 +842,56 @@ $("dlgClose").onclick = () => $("preview").close();
 /* ---------- arranque ---------- */
 drawOpts();
 load(); refresh();
+
+/* ---------- ficha del espacio activo ---------- */
+function updateHero() {
+  const info = $("roomInfo").textContent, i = info.indexOf(": "), title = i > 0 ? info.slice(0, i) : info, dims = i > 0 ? info.slice(i + 2) : "";
+  const setup = S.blank ? "Montaje libre" : SETUPS[S.setup], pax = S.blank ? seated(items) : S.pax;
+  const html = `<span class="eyebrow">Espacio activo</span><h3>${esc(title)}</h3><p class="dims">${esc(dims)}</p><div class="stats"><span>${esc(setup)}</span><span>${pax} pax</span></div>`;
+  $("hero").innerHTML = html; $("plate").innerHTML = html;
+}
+
+/* ---------- buscador ⌘K ---------- */
+const cmd = { all: [], sel: 0 };
+function cmdCollect() {
+  const out = [], grp = el => el.closest("#viewPlan") ? "" : "";
+  for (const [sel, g] of [["#rooms button", "Terras"], ["#terrace button", "Salones y espacios Mice"], ["#studios button", "Studios"], ["#venues .rooms button", "Otros espacios"], ["#setups button", "Montaje"]])
+    document.querySelectorAll(sel).forEach(b => out.push({ el: b, g, t: b.firstChild && b.firstChild.nodeType === 3 ? b.firstChild.textContent.trim() : (b.childNodes[b.childNodes.length - 1].textContent || "").trim() }));
+  return out;
+}
+const norm = t => t.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+function cmdRender() {
+  const q = norm($("cmdIn").value.trim()), list = cmd.all.filter(x => !q || norm(x.t + " " + x.g).includes(q));
+  cmd.list = list; cmd.sel = Math.min(cmd.sel, Math.max(0, list.length - 1));
+  $("cmdList").innerHTML = list.map((x, i) => `<li data-i="${i}" class="${i === cmd.sel ? "on" : ""}"><span>${esc(x.t)}</span><em>${esc(x.g)}</em></li>`).join("") || `<li class="none">Sin resultados</li>`;
+  const on = $("cmdList").querySelector(".on"); on && on.scrollIntoView({ block: "nearest" });
+}
+function cmdOpen() {
+  if ($("viewPlan").hidden) { setView("plan"); }
+  cmd.all = cmdCollect(); cmd.sel = 0; $("cmdIn").value = ""; $("cmdk").hidden = false; cmdRender(); $("cmdIn").focus();
+}
+const cmdClose = () => { $("cmdk").hidden = true; };
+function cmdPick(i) { const x = cmd.list[i]; if (!x) return; cmdClose(); x.el.click(); }
+$("cmdBtn").onclick = cmdOpen;
+$("cmdIn").oninput = () => { cmd.sel = 0; cmdRender(); };
+$("cmdList").onclick = e => { const li = e.target.closest("li[data-i]"); li && cmdPick(+li.dataset.i); };
+$("cmdk").onmousedown = e => { if (e.target === $("cmdk")) cmdClose(); };
+document.addEventListener("keydown", e => {
+  const typing = /^(INPUT|SELECT|TEXTAREA)$/.test(document.activeElement.tagName);
+  if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") { e.preventDefault(); $("cmdk").hidden ? cmdOpen() : cmdClose(); return; }
+  if (!$("cmdk").hidden) {
+    if (e.key === "Escape") cmdClose();
+    else if (e.key === "ArrowDown") { e.preventDefault(); cmd.sel = Math.min(cmd.list.length - 1, cmd.sel + 1); cmdRender(); }
+    else if (e.key === "ArrowUp") { e.preventDefault(); cmd.sel = Math.max(0, cmd.sel - 1); cmdRender(); }
+    else if (e.key === "Enter") { e.preventDefault(); cmdPick(cmd.sel); }
+    return;
+  }
+  if (e.key === "Escape" && document.body.classList.contains("present")) setPresent(false);
+  else if (!typing && e.key.toLowerCase() === "p" && !e.metaKey && !e.ctrlKey && !$("viewPlan").hidden) setPresent(!document.body.classList.contains("present"));
+});
+
+/* ---------- modo presentación ---------- */
+function setPresent(on) { document.body.classList.toggle("present", on); $("exitPresent").hidden = !on; }
+$("presentBtn").onclick = () => setPresent(true);
+$("exitPresent").onclick = () => setPresent(false);
+updateHero();

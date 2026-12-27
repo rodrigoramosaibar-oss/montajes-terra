@@ -34,7 +34,7 @@ export function createRoom(canvas, holder) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-  const scene = new THREE.Scene(); scene.background = new THREE.Color(0xdfe9ee);
+  const scene = new THREE.Scene(); scene.background = new THREE.Color(0x0e1514);
   const camera = new THREE.PerspectiveCamera(42, 1, .1, 400);
   const controls = new OrbitControls(camera, canvas);
   controls.enableDamping = true; controls.dampingFactor = .09; controls.maxPolarAngle = Math.PI / 2 - .02; controls.screenSpacePanning = false;

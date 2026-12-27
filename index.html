@@ -6,10 +6,10 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Los Monteros · Montajes de sala</title>
 <meta name="claude:search" content="Planificador de montajes para las salas de reunión Terra. Se elige sala, tipo de montaje y comensales, y dibuja un plano a escala con aforo óptimo y máximo, mobiliario necesario, mesas arrastrables y exportación a imagen.">
-<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jost:wght@300;400;500;600&display=swap">
 <script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
-<link rel="stylesheet" href="app.css?v=1798317400">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600&family=Instrument+Serif&display=swap">
+<link rel="stylesheet" href="app.css?v=4">
 </head>
 <body>
 <header class="top">
@@ -22,8 +22,10 @@
     <button id="tabPlan" role="tab" aria-selected="false">Sala</button>
     <button id="tabCap" role="tab" aria-selected="false">Aforos</button>
   </nav>
+  <button id="cmdBtn" class="btn ghost" type="button" aria-label="Buscar espacio o montaje">Buscar <kbd>⌘K</kbd></button>
+  <button id="presentBtn" class="btn" type="button" hidden>Presentar</button>
   <button id="export" class="btn primary" hidden>Exportar imagen</button>
-  <span class="tag">Montajes de sala</span>
+  
 </header>
 
 <main id="viewHotel">
@@ -42,9 +44,12 @@
   </aside>
 </main>
 
+<div id="cmdk" class="cmdk" hidden><div class="cmdbox" role="dialog" aria-label="Buscar"><input id="cmdIn" placeholder="Salón, restaurante, montaje…" autocomplete="off" spellcheck="false"><ul id="cmdList"></ul><p class="cmdhint"><kbd>↑</kbd><kbd>↓</kbd> moverse <kbd>↵</kbd> elegir <kbd>esc</kbd> cerrar</p></div></div>
+<button id="exitPresent" class="btn" type="button" hidden>Salir de presentación <kbd>esc</kbd></button>
 
 <main id="viewPlan" hidden>
   <aside class="panel">
+    <section class="hero" id="hero" aria-live="polite"></section>
     <section>
       <h2>Salones y espacios Mice</h2>
       <div id="rooms" class="rooms" role="group" aria-label="Salas Terra"></div>
@@ -92,6 +97,7 @@
   <div class="work">
     <div id="status" class="status" role="status"></div>
     <div class="stage">
+      <div class="plate" id="plate" aria-hidden="true"></div>
       <div class="tools">
         <div class="seg" role="group" aria-label="Tipo de vista"><button id="m2d" aria-pressed="true">Plano</button><button id="m3d" aria-pressed="false">Vista 3D</button></div>
         <label for="add">Añadir</label>
@@ -160,9 +166,9 @@
   <img id="previewImg" alt="Imagen del montaje">
 </dialog>
 
-<script src="engine.js?v=1798317400"></script>
-<script src="app.js?v=1798317400"></script>
-<script type="module" src="hotel3d.js?v=1798317400"></script>
+<script src="engine.js?v=1798330000"></script>
+<script src="app.js?v=1798330000"></script>
+<script type="module" src="hotel3d.js?v=1798330000"></script>
 <footer class="foot"><b>Kimpton Los Monteros Marbella</b><span>Herramienta interna de montajes · planos orientativos</span></footer>
 </body>
 </html>
