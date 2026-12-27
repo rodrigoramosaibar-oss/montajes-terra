@@ -7,7 +7,7 @@ const rad = d => d * Math.PI / 180;
 const std = (color, o = {}) => new THREE.MeshStandardMaterial({ color, roughness: .85, metalness: 0, ...o });
 const MAT = {
   water: new THREE.MeshStandardMaterial({ color: 0x9fdcf2, roughness: .15 }),
-  cloth: std(0xfbfaf6, { roughness: 1 }), chairG: std(0x8ea58a), chairW: std(0xf2f2ee), backW: std(0x63706b), leg: std(0x2c3234, { metalness: .4, roughness: .5 }),
+  cloth: std(0xfbf8f0, { roughness: 1 }), plate: std(0xffffff, { roughness: .35 }), rim: std(0xd8b574, { roughness: .4, metalness: .3 }), candle: new THREE.MeshStandardMaterial({ color: 0xffe2a6, emissive: 0xffb84d, emissiveIntensity: 1.6 }), pool: new THREE.MeshBasicMaterial({ color: 0xffc66b, transparent: true, opacity: .16, depthWrite: false }), chairG: std(0x8ea58a), chairW: std(0xf2f2ee), backW: std(0x63706b), leg: std(0x2c3234, { metalness: .4, roughness: .5 }),
   wall: std(0xffffff, { roughness: 1 }), glass: std(0x9fd0e2, { transparent: true, opacity: .38, roughness: .1 }), wood: std(0xc79d68),
   dark: std(0x2c574b), stage: std(0x2e4a3a), buffet: std(0xd9c7a3), grey: std(0xcfd6d3), green: std(0x8fa97c), trunk: std(0x6b5a3e), door: std(0xc28a2c),
   screen: std(0xfdfdfd, { emissive: 0x9aa7ad, emissiveIntensity: .25 }), tv: std(0x10181b, { roughness: .3 }), parquet: std(0xb98f5b, { roughness: .5 })
@@ -38,8 +38,8 @@ export function createRoom(canvas, holder) {
   const camera = new THREE.PerspectiveCamera(42, 1, .1, 400);
   const controls = new OrbitControls(camera, canvas);
   controls.enableDamping = true; controls.dampingFactor = .09; controls.maxPolarAngle = Math.PI / 2 - .02; controls.screenSpacePanning = false;
-  scene.add(new THREE.HemisphereLight(0xffffff, 0xc4d0d6, 1.7));
-  const sun = new THREE.DirectionalLight(0xffffff, 1.35); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -.0004; sun.shadow.normalBias = .03;
+  scene.add(new THREE.HemisphereLight(0xfff4e3, 0xb9b3a6, 1.9));
+  const sun = new THREE.DirectionalLight(0xffe7c2, 1.35); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -.0004; sun.shadow.normalBias = .03;
   scene.add(sun, sun.target);
   const texCache = {}; let floorKind = "carpet";
   const floorTexFor = k => texCache[k] || (texCache[k] = gridTexture(k));
@@ -198,7 +198,7 @@ export function createRoom(canvas, holder) {
   function buildItems() {
     clear(dyn);
     const A = window.App, items = A.items, white = A.chairPlan();
-    const chairs = [];
+    const chairs = [], plates = [];
     const R = it => { tmp.position.set(it.x * M, 0, it.y * M); tmp.rotation.set(0, -rad(it.rot || 0), 0); tmp.scale.set(1, 1, 1); tmp.updateMatrix(); return tmp.matrix.clone(); };
     const put = (g, m) => { g.add(m); m.castShadow = true; m.receiveShadow = true; return m; };
     items.forEach((it, i) => {
@@ -209,7 +209,12 @@ export function createRoom(canvas, holder) {
           const r = it.type === "r200" ? 1 : .9;
           put(g, new THREE.Mesh(cylG(r * .96, .72), MAT.cloth)).position.y = .36;
           put(g, new THREE.Mesh(cylG(r, .03), MAT.cloth)).position.y = .735;
-          const c = put(g, new THREE.Mesh(cylG(.1, .22, 14), std(0x8fa97c))); c.position.y = .87; break;
+          const hem = put(g, new THREE.Mesh(cylG(r * .98, .05), MAT.cloth)); hem.position.y = .025;
+          put(g, new THREE.Mesh(cylG(.1, .22, 14), std(0x8fa97c))).position.y = .87;
+          const cd = new THREE.Mesh(cylG(.018, .1, 8), MAT.candle); cd.position.y = .79; g.add(cd);
+          const pool = new THREE.Mesh(G(`pool${r}`, () => new THREE.CircleGeometry(r * 1.75, 36)), MAT.pool); pool.rotation.x = -Math.PI / 2; pool.position.y = .006; pool.renderOrder = 2; g.add(pool);
+          it.seats.forEach(s => { const L = Math.hypot(s.x, s.y) || 1, k = (r * 100 - 24) / L; plates.push({ m: R(it).multiply(new THREE.Matrix4().makeTranslation(s.x * k * M, .745, s.y * k * M)) }); });
+          break;
         }
         case "cocktail": { put(g, new THREE.Mesh(cylG(.45, .03), MAT.cloth)).position.y = 1.1; put(g, new THREE.Mesh(cylG(.04, 1.08, 10), MAT.leg)).position.y = .54; put(g, new THREE.Mesh(cylG(.28, .03), MAT.leg)).position.y = .02; break; }
         case "board": { put(g, new THREE.Mesh(boxG(1.8, .03, .45), MAT.cloth)).position.y = .735; put(g, new THREE.Mesh(boxG(1.76, .72, .41), MAT.cloth)).position.y = .36; break; }
@@ -234,6 +239,10 @@ export function createRoom(canvas, holder) {
         chairs.push({ m: mi.clone().multiply(tmp2.matrix), wh });
       });
     });
+    if (plates.length) {
+      const mk = (geo, mat, dy) => { const im = new THREE.InstancedMesh(geo, mat, plates.length); plates.forEach((p, k) => { const m = p.m.clone(); if (dy) m.multiply(new THREE.Matrix4().makeTranslation(0, dy, 0)); im.setMatrixAt(k, m); }); im.castShadow = true; im.receiveShadow = true; dyn.add(im); };
+      mk(G("plate", () => new THREE.CylinderGeometry(.13, .11, .012, 28)), MAT.plate, 0); mk(G("rim", () => new THREE.TorusGeometry(.12, .006, 6, 28).rotateX(Math.PI / 2)), MAT.rim, .007);
+    }
     for (const wh of [false, true]) {
       const list = chairs.filter(c => c.wh === wh); if (!list.length) continue;
       const mk = (geo, mat) => { const im = new THREE.InstancedMesh(geo, mat, list.length); list.forEach((c, k) => im.setMatrixAt(k, c.m)); im.castShadow = true; im.receiveShadow = true; dyn.add(im); };

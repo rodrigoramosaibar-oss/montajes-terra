@@ -796,17 +796,29 @@ window.App = {
 function exportSVG() {
   const c = count(items, S.chair), W = 3508, Hh = 2480;
   const date = S.date ? S.date.split("-").reverse().join("/") : "";
-  const stock = [["redondas de 180", c.r180], ["redondas de 200", c.r200], ["tableros", c.board], ["mesas de cóctel", c.cocktail], ["sillas verdes", c.green], ["sillas blancas", c.white], ["gueridones", items.filter(i => i.type === "gueridon").length], ["TV", items.filter(i => i.type === "tv").length], ...items.filter(i => i.type === "stage" || i.type === "dance").map(i => [`${i.type === "stage" ? "escenario" : "pista de baile"} de ${metres(i.w)} × ${metres(i.h)} m`, 1]), ["estaciones de bebida (incluidas en tableros)", items.filter(i => i.type === "drink").length]].filter(r => r[1]).map(r => `${r[1]} ${r[0]}`);
-  const t = (x, y, s, size, fill, w = 400, anchor = "start") => `<text x="${x}" y="${y}" font-family="Arial, sans-serif" font-size="${size}" font-weight="${w}" fill="${fill}" text-anchor="${anchor}">${esc(s)}</text>`;
-  const st = $("status").querySelector("strong").textContent;
-  const col = $("status").classList.contains("bad") ? "#b3261e" : $("status").classList.contains("warn") ? "#f2a900" : $("status").classList.contains("free") ? "#4f5f59" : "#1f7a45";
-  const ink = $("status").classList.contains("warn") ? "#231800" : "#ffffff";
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${Hh}" viewBox="0 0 ${W} ${Hh}"><rect width="${W}" height="${Hh}" fill="#fff"/><rect width="${W}" height="260" fill="#14302a"/><rect y="260" width="${W}" height="12" fill="#b9863f"/>`
-    + t(100, 125, S.name || `${S.blank ? "Montaje libre" : SETUPS[S.setup]} en ${ROOMS[S.room]}`, 84, "#fff", 700) + t(100, 205, [date, ROOMS[S.room], S.blank ? "Montaje libre" : SETUPS[S.setup]].filter(Boolean).join("   |   "), 46, "#cfdcd7")
-    + t(W - 100, 140, `${S.blank ? seated(items) : S.pax} pax`, 110, "#fff", 700, "end") + t(W - 100, 215, "Kimpton Los Monteros Marbella", 40, "#e3c58f", 400, "end")
-    + `<svg x="100" y="320" width="${W - 200}" height="1850" viewBox="${viewBox(S.room)}">${planSVG(items.map(() => 0), null)}</svg>`
-    + `<path d="M100 2200H${W - 100}" stroke="#14302a" stroke-width="4"/>` + t(100, 2285, "Mobiliario", 46, "#14302a", 700) + t(100, 2355, stock.join(",  "), 44, "#17221f")
-    + `<rect x="100" y="2385" width="760" height="75" rx="14" fill="${col}"/>` + t(480, 2437, st.toUpperCase(), 44, ink, 700, "middle") + t(900, 2435, "Plano orientativo a escala; medidas pendientes de validar en sala.", 36, "#5d6b66") + `</svg>`;
+  const rows = [["Redondas de 180", c.r180], ["Redondas de 200", c.r200], ["Tableros", c.board], ["Mesas de cóctel", c.cocktail], ["Sillas verdes", c.green], ["Sillas blancas", c.white], ["Gueridones", items.filter(i => i.type === "gueridon").length], ["TV", items.filter(i => i.type === "tv").length], ...items.filter(i => i.type === "stage" || i.type === "dance").map(i => [`${i.type === "stage" ? "Escenario" : "Pista de baile"} ${metres(i.w)} × ${metres(i.h)} m`, 1]), ["Estaciones de bebida", items.filter(i => i.type === "drink").length]].filter(r => r[1]);
+  const SERIF = "Georgia, 'Times New Roman', serif", SANS = "'Helvetica Neue', Helvetica, Arial, sans-serif";
+  const t = (x, y, s, size, fill, w = 400, anchor = "start", fam = SANS, ls = 0) => `<text x="${x}" y="${y}" font-family="${fam}" font-size="${size}" font-weight="${w}" fill="${fill}" text-anchor="${anchor}" letter-spacing="${ls}">${esc(s)}</text>`;
+  const stEl = $("status"), st = stEl.querySelector("strong").textContent;
+  const col = stEl.classList.contains("bad") ? "#b3261e" : stEl.classList.contains("warn") ? "#c98a00" : stEl.classList.contains("free") ? "#4f5f59" : "#1f7a45";
+  const pax = S.blank ? seated(items) : S.pax, space = ROOMS[S.room], setup = S.blank ? "Montaje libre" : SETUPS[S.setup];
+  const title = S.name || space;
+  const tsz = title.length > 22 ? 118 : title.length > 14 ? 150 : 190;
+  const vb = viewBox(S.room).split(" ").map(Number), LX = 150, PX = 1180, PW = W - PX - 150, PH = Math.min(2020, Math.round(PW * vb[3] / vb[2])), PY = 150 + Math.round((2020 - PH) / 2);
+  let y = 905, list = "";
+  rows.forEach(r => { list += `<text x="${LX}" y="${y}" font-family="${SANS}" font-size="46" fill="#2a3531">${esc(r[1] + "  " + r[0])}</text>` + `<path d="M${LX} ${y + 24}H${PX - 130}" stroke="#d9d3c4" stroke-width="2"/>`; y += 84; });
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${Hh}" viewBox="0 0 ${W} ${Hh}"><rect width="${W}" height="${Hh}" fill="#f7f4ec"/>`
+    + `<rect x="${PX - 30}" y="${PY - 30}" width="${PW + 60}" height="${PH + 60}" rx="34" fill="#ffffff" stroke="#d9d3c4" stroke-width="3"/>`
+    + `<svg x="${PX}" y="${PY}" width="${PW}" height="${PH}" viewBox="${viewBox(S.room)}">${planSVG(items.map(() => 0), null)}</svg>`
+    + t(LX, 190, "KIMPTON LOS MONTEROS MARBELLA", 30, "#b9863f", 700, "start", SANS, 7)
+    + t(LX, 190 + tsz * .95 + 40, title, tsz, "#14302a", 400, "start", SERIF, -2)
+    + t(LX, 190 + tsz * .95 + 115, [setup, date].filter(Boolean).join("  ·  "), 48, "#5d6b66")
+    + `<path d="M${LX} 600H${PX - 130}" stroke="#14302a" stroke-width="4"/>`
+    + t(LX - 8, 790, String(pax), 220, "#14302a", 400, "start", SERIF, -4) + t(LX + 12 + String(pax).length * 112, 790, "pax", 62, "#5d6b66")
+    + list
+    + `<rect x="${LX}" y="${Math.max(y + 20, 1900)}" width="${PX - 130 - LX}" height="84" rx="42" fill="${col}"/>` + t(LX + (PX - 130 - LX) / 2, Math.max(y + 20, 1900) + 57, st.toUpperCase(), 38, "#ffffff", 700, "middle", SANS, 3)
+    + `<path d="M150 2250H${W - 150}" stroke="#b9863f" stroke-width="5"/>`
+    + t(150, 2345, "Plano orientativo a escala; medidas pendientes de validar en sala.", 34, "#5d6b66") + t(W - 150, 2345, "Montajes Los Monteros", 34, "#14302a", 700, "end", SANS, 4) + `</svg>`;
 }
 async function makePNG() {
   const url = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(exportSVG());
