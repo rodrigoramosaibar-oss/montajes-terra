@@ -116,8 +116,8 @@ function drawItem(it, idx, num, greenLeft, flag, sel) {
 /* encuadre del plano: el de Terra es fijo; los Studios se centran con la misma proporción */
 function viewBox(room) {
   if (isTerra(room)) return "-110 -240 3010 1930";
-  const sp = isStudio(room) ? STUDIOS[room] : OPEN[room], tp = sp.draw && sp.draw.deco ? sp.draw.deco.top : 0, x = sp.x, y = sp.y + slant(room) + tp, w = Math.max(x + 380, (y + 380) * 1.56), h = w / 1.56;
-  return `${(x - w) / 2} ${(y - h) / 2 - 20 - tp} ${w} ${h}`;
+  const sp = isStudio(room) ? STUDIOS[room] : OPEN[room], tp = sp.draw && sp.draw.deco ? sp.draw.deco.bottom : 0, x = sp.x, y = sp.y + slant(room) + tp, w = Math.max(x + 380, (y + 380) * 1.56), h = w / 1.56;
+  return `${(x - w) / 2} ${(y - h) / 2 - 20} ${w} ${h}`;
 }
 const STUDIO_PLAN = { /* puertas, ventanas y pantalla según plano */
   s1: { door: "M0 220V370", win: "M640 295V525", screen: "M230 20H410", note: "" },
@@ -162,7 +162,7 @@ const OPEN_NOTE = {
   pn: "Pasillo Azul-Terraza Mice: paseo ancho al norte de la piscina, entre el Costa Club y la Terraza Mice, con un parterre. Ideal para coffee break o cóctel. Medidas del plano (±1 m): confirmar los límites con Rodrigo.",
   jt: "Borde curvo de la jardinera y cinco árboles tomados del plano de la terraza (±1 m). Validar en sala.",
   jr: "Columnas, tabiques de servicio y estaciones de buffet fijos, leídos del plano (±1 m, sin cotas). Las bancadas no se cuentan: se retiran. Validar en sala.",
-  oo: "Un nivel por debajo de Jara (cota −2,80). Espacio diáfano: solo 3 columnas y, a la derecha, la oficina que queda de frente al entrar. Medidas leídas del plano de reformado (±0,5 m). La terraza de la fachada se ve, pero admite como mucho alguna mesa de cóctel y no cuenta en el montaje. Va solo, no se combina.",
+  oo: "Un nivel por debajo de Jara (cota −2,80). Espacio diáfano: solo 3 columnas y la oficina que queda de frente al entrar. Medidas leídas del plano de reformado (±0,5 m). La terraza de la fachada se ve, pero admite como mucho alguna mesa de cóctel y no cuenta en el montaje. Va solo, no se combina.",
   az: "Barra isla, escaleras, columnas y asiento fijo leídos del plano de distribución (±1 m). Los dos lounges y la terraza de Azul son espacios aparte. Validar en sala.",
   pi: "Entorno de la piscina: el vaso no es montable y se deja 1 m libre junto al agua. Tumbonas y camas se retiran. Medidas leídas del plano (±1 m). Exterior: plan de lluvia por confirmar.",
   esc: "Cinco plataformas dibujadas del plano de plataformas, sin cotas (escala estimada). Los aforos del plano (116 cóctel, 128 y 164 ceremonia) son orientativos, no una norma."
@@ -199,13 +199,12 @@ function shapedLayer(room) {
     if (lbl && Math.min(w, hh) > 110) g += txt((o.x0 + o.x1) / 2, (o.y0 + o.y1) / 2, lbl, 30, "#6b6350", 'font-weight="600"');
   }
   g += OL.map(o => `<path d="${smooth ? smoothPath(o) : polyPath(o)}" fill="none" stroke="#14302a" stroke-width="12" stroke-linejoin="round"/>`).join("");
-  const dc = D.deco, ty = dc ? -dc.top : 0;
+  const dc = D.deco;
   if (dc) {
-    g += `<rect x="0" y="${-dc.top}" width="${x}" height="${dc.top}" fill="#e8e2d2" stroke="#b3aa92" stroke-width="10"/>`;
-    g += dc.divs.map(d => `<rect x="${d - 10}" y="${-dc.top}" width="20" height="${dc.top}" fill="#c9c0a8"/>`).join("");
-    g += `<path d="M0 0H${x}" stroke="#8fc0d0" stroke-width="22"/>` + txt(x / 2, -dc.top / 2, "Terraza (solo alguna mesa de cóctel, no cuenta en el montaje)", 30, "#6b6350", 'font-weight="700"');
+    g += `<path d="${polyPath(dc.poly)}" fill="#e8e2d2" stroke="#b3aa92" stroke-width="10" stroke-linejoin="round"/>`;
+    g += `<path d="M0 ${y}H${x}" stroke="#8fc0d0" stroke-width="22"/>` + txt(dc.at[0], dc.at[1], "Terraza (solo alguna mesa de cóctel, no cuenta en el montaje)", 30, "#6b6350", 'font-weight="700"');
   }
-  return g + txt(x / 2, -60 + ty, `${ROOMS[room]}   ≈ ${metres(x)} × ${metres(y)} m   ·   ${Math.round(netArea(room))} m² útiles`, Math.max(34, x / Math.max(48, ROOMS[room].length * 1.15)), "#14302a", 'font-weight="600"');
+  return g + txt(x / 2, -60, `${ROOMS[room]}   ≈ ${metres(x)} × ${metres(y)} m   ·   ${Math.round(netArea(room))} m² útiles`, Math.max(34, x / Math.max(48, ROOMS[room].length * 1.15)), "#14302a", 'font-weight="600"');
 }
 function openLayer(room) {
   const T = OPEN[room], x = T.x, y = T.y;
@@ -275,9 +274,10 @@ function dimsLayer(room) {
   let x, y;
   if (isTerra(room)) return "";
   if (isStudio(room)) { x = STUDIOS[room].x; y = STUDIOS[room].y + slant(room); } else if (isTerrace(room)) { x = TERRACE.x; y = TERRACE.y; } else { x = OPEN[room].x; y = OPEN[room].y; }
+  const bt = OPEN[room] && OPEN[room].draw && OPEN[room].draw.deco ? OPEN[room].draw.deco.bottom : 0;
   const d = 90, t = 24, c = "#8a908c", sz = +viewBox(room).split(" ")[2] / 80;
-  return `<g class="dim" stroke="${c}" fill="none"><path d="M0 ${y + d}H${x}M0 ${y + d - t}V${y + d + t}M${x} ${y + d - t}V${y + d + t}"/><path d="M${x + d} 0V${y}M${x + d - t} 0H${x + d + t}M${x + d - t} ${y}H${x + d + t}"/></g>`
-    + txt(x / 2, y + d + sz * .95, metres(x) + " m", sz, c, 'font-weight="500"') + txt(x + d + sz * .95, y / 2, metres(y) + " m", sz, c, `font-weight="500" transform="rotate(90 ${x + d + sz * .95} ${y / 2})"`);
+  return `<g class="dim" stroke="${c}" fill="none"><path d="M0 ${y + bt + d}H${x}M0 ${y + bt + d - t}V${y + bt + d + t}M${x} ${y + bt + d - t}V${y + bt + d + t}"/><path d="M${x + d} 0V${y}M${x + d - t} 0H${x + d + t}M${x + d - t} ${y}H${x + d + t}"/></g>`
+    + txt(x / 2, y + bt + d + sz * .95, metres(x) + " m", sz, c, 'font-weight="500"') + txt(x + d + sz * .95, y / 2, metres(y) + " m", sz, c, `font-weight="500" transform="rotate(90 ${x + d + sz * .95} ${y / 2})"`);
 }
 
 /* ---------- comprobaciones ---------- */

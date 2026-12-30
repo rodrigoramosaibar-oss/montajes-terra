@@ -156,15 +156,15 @@ const PN = mk({ ...R2, outline: [[130, 145], [1290, 145], [1290, 384], [510, 384
    palmeras y árboles existentes, y 3 plataformas rectangulares a la izquierda (en la franja de árboles) donde caben más mesas. */
 const crOpen = (P, n = 6) => { const o = []; for (let i = 0; i < P.length - 1; i++) { const p0 = P[Math.max(0, i - 1)], p1 = P[i], p2 = P[i + 1], p3 = P[Math.min(P.length - 1, i + 2)]; for (let k = 0; k < n; k++) { const t = k / n, t2 = t * t, t3 = t2 * t; o.push([0, 1].map(d => .5 * (2 * p1[d] + (-p0[d] + p2[d]) * t + (2 * p0[d] - 5 * p1[d] + 4 * p2[d] - p3[d]) * t2 + (-p0[d] + 3 * p1[d] - 3 * p2[d] + p3[d]) * t3))); } } o.push(P[P.length - 1]); return o; };
 /* Open Office (planta -2,80, un nivel por debajo de Jara): 9,2 × 19,1 m, del plano de reformado (DXF, estado reformado, en m).
-   Se gira el plano para dibujarlo apaisado con la terraza arriba. Diáfano, con 3 columnas y el bloque contiguo (oficina, escalera y aseos). La terraza se ve pero no se monta. */
-const OOT = (x, y) => [Math.round((66.3 - y) * 100), Math.round((x - 11) * 100)];
+   Se gira el plano para dibujarlo apaisado con la terraza debajo. Diáfano, con 3 columnas y el bloque contiguo (oficina, escalera y aseos). La terraza se ve pero no se monta. */
+const OOT = (x, y) => [Math.round((y - 46.79) * 100), Math.round((25.08 - x) * 100)];
 const oor = (x0, y0, x1, y1) => { const [a, b] = OOT(x0, y0), [c, d] = OOT(x1, y1); return { x0: Math.min(a, c), y0: Math.min(b, d), x1: Math.max(a, c), y1: Math.max(b, d) }; };
 const OOM = mk({ ox: 0, oy: 0, s: 100, outline: [OOT(15.89, 65.92), OOT(15.89, 46.79), OOT(25.08, 46.79), OOT(25.08, 65.92)], items: [
   { k: "block", name: "Oficina", ...oor(19.75, 46.79, 25.08, 51.86) },
   ...[[19.89, 62.32], [19.89, 58.72], [19.89, 55.12]].map(([x, y]) => ({ k: "col", ...oor(x, y, x + .67, y + .31) }))
 ] });
-/* la terraza queda fuera del marco del montaje (solo se dibuja, encima de la fachada): top = su fondo en cm; divs = tabiques entre terrazas (x local) */
-OOM.draw.deco = { top: 359, divs: [] };
+/* la terraza queda fuera del marco del montaje (solo se dibuja, encima de la fachada): poly = su contorno en L (cm locales, debajo de la sala); bottom = lo que sobresale por debajo */
+OOM.draw.deco = { bottom: 434, poly: [OOT(15.89, 65.92), OOT(13.2, 65.92), OOT(13.2, 53.2), OOT(11.55, 53.2), OOT(11.55, 48.3), OOT(15.89, 48.3)], at: OOT(14.5, 59.5) };
 const OPEN = {
   tz: { ...TERRACE, base: { right: 0, left: 200, top: 605, bottom: 440 }, clear: { x0: 960, x1: 2350, y0: 620, y1: 1620 } },
   jr: { ...JRM, base: NO_BASE, clear: whole(JRM.x, JRM.y) },
