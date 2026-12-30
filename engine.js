@@ -164,7 +164,7 @@ const OOM = mk({ ox: 0, oy: 0, s: 100, outline: [OOT(15.89, 65.92), OOT(15.89, 4
   ...[[19.89, 62.32], [19.89, 58.72], [19.89, 55.12]].map(([x, y]) => ({ k: "col", ...oor(x, y, x + .67, y + .31) }))
 ] });
 /* la terraza queda fuera del marco del montaje (solo se dibuja, encima de la fachada): top = su fondo en cm; divs = tabiques entre terrazas (x local) */
-OOM.draw.deco = { top: 359, divs: [62.95, 58.95, 55.15].map(y => Math.round((66.3 - y) * 100 - OOT(0, 65.92)[0])) };
+OOM.draw.deco = { top: 359, divs: [] };
 const OPEN = {
   tz: { ...TERRACE, base: { right: 0, left: 200, top: 605, bottom: 440 }, clear: { x0: 960, x1: 2350, y0: 620, y1: 1620 } },
   jr: { ...JRM, base: NO_BASE, clear: whole(JRM.x, JRM.y) },

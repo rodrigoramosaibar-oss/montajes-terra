@@ -203,7 +203,7 @@ function shapedLayer(room) {
   if (dc) {
     g += `<rect x="0" y="${-dc.top}" width="${x}" height="${dc.top}" fill="#e8e2d2" stroke="#b3aa92" stroke-width="10"/>`;
     g += dc.divs.map(d => `<rect x="${d - 10}" y="${-dc.top}" width="20" height="${dc.top}" fill="#c9c0a8"/>`).join("");
-    g += `<path d="M0 0H${x}" stroke="#8fc0d0" stroke-width="22"/>` + txt((dc.divs[dc.divs.length - 1] + x) / 2, -dc.top / 2, "Terraza (se ve, no es montable)", 34, "#6b6350", 'font-weight="700"');
+    g += `<path d="M0 0H${x}" stroke="#8fc0d0" stroke-width="22"/>` + txt(x / 2, -dc.top / 2, "Terraza (se ve, no es montable)", 34, "#6b6350", 'font-weight="700"');
   }
   return g + txt(x / 2, -60 + ty, `${ROOMS[room]}   ≈ ${metres(x)} × ${metres(y)} m   ·   ${Math.round(netArea(room))} m² útiles`, Math.max(34, x / Math.max(48, ROOMS[room].length * 1.15)), "#14302a", 'font-weight="600"');
 }
