@@ -53,7 +53,7 @@ function apply(mutate) {
   change();
 }
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
-const FLOOR = { s1: "carpet", s2: "carpet", s3: "carpet", esc: "check", pi: "stone", pn: "stone", gs: "stone", gi: "stone", jr: "zellige", jt: "stone", az: "zellige", l1: "zellige", l2: "zellige", at: "stone", lv: "terrazzo", lb: "terrazzo", pc: "stone" };
+const FLOOR = { s1: "carpet", s2: "carpet", s3: "carpet", esc: "check", pi: "stone", pn: "stone", gs: "stone", gi: "stone", jr: "zellige", jt: "stone", az: "zellige", oo: "carpet", l1: "zellige", l2: "zellige", at: "stone", lv: "terrazzo", lb: "terrazzo", pc: "stone" };
 const floorOf = r => "url(#f_" + (FLOOR[r] || (isStudio(r) ? "wood" : "carpet")) + ")";
 const esc = t => String(t).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 
@@ -116,8 +116,8 @@ function drawItem(it, idx, num, greenLeft, flag, sel) {
 /* encuadre del plano: el de Terra es fijo; los Studios se centran con la misma proporción */
 function viewBox(room) {
   if (isTerra(room)) return "-110 -240 3010 1930";
-  const sp = isStudio(room) ? STUDIOS[room] : OPEN[room], x = sp.x, y = sp.y + slant(room), w = Math.max(x + 380, (y + 380) * 1.56), h = w / 1.56;
-  return `${(x - w) / 2} ${(y - h) / 2 - 20} ${w} ${h}`;
+  const sp = isStudio(room) ? STUDIOS[room] : OPEN[room], tp = sp.draw && sp.draw.deco ? sp.draw.deco.top : 0, x = sp.x, y = sp.y + slant(room) + tp, w = Math.max(x + 380, (y + 380) * 1.56), h = w / 1.56;
+  return `${(x - w) / 2} ${(y - h) / 2 - 20 - tp} ${w} ${h}`;
 }
 const STUDIO_PLAN = { /* puertas, ventanas y pantalla según plano */
   s1: { door: "M0 220V370", win: "M640 295V525", screen: "M230 20H410", note: "" },
@@ -162,6 +162,7 @@ const OPEN_NOTE = {
   pn: "Pasillo Azul-Terraza Mice: paseo ancho al norte de la piscina, entre el Costa Club y la Terraza Mice, con un parterre. Ideal para coffee break o cóctel. Medidas del plano (±1 m): confirmar los límites con Rodrigo.",
   jt: "Borde curvo de la jardinera y cinco árboles tomados del plano de la terraza (±1 m). Validar en sala.",
   jr: "Columnas, tabiques de servicio y estaciones de buffet fijos, leídos del plano (±1 m, sin cotas). Las bancadas no se cuentan: se retiran. Validar en sala.",
+  oo: "Un nivel por debajo de Jara (cota −2,80). Espacio diáfano: solo 3 columnas y, a la derecha, el bloque contiguo (oficina, escalera y aseos). Medidas leídas del plano de reformado (±0,5 m). La terraza de la fachada se ve pero no se monta. Va solo, no se combina.",
   az: "Barra isla, escaleras, columnas y asiento fijo leídos del plano de distribución (±1 m). Los dos lounges y la terraza de Azul son espacios aparte. Validar en sala.",
   pi: "Entorno de la piscina: el vaso no es montable y se deja 1 m libre junto al agua. Tumbonas y camas se retiran. Medidas leídas del plano (±1 m). Exterior: plan de lluvia por confirmar.",
   esc: "Cinco plataformas dibujadas del plano de plataformas, sin cotas (escala estimada). Los aforos del plano (116 cóctel, 128 y 164 ceremonia) son orientativos, no una norma."
@@ -176,7 +177,7 @@ const smoothPath = pts => { /* Catmull-Rom cerrada → Bézier */
   return d + "Z";
 };
 const polyPath = pts => "M" + pts.map(p => p.join(" ")).join("L") + "Z";
-const HOLE_STYLE = { planter: ["#d4e0c8", "#8a9a7c"], tree: ["#b9cfa4", "#6f8a4a"], pool: ["#aee0f4", "#5aa9cf"], piano: ["#e4ddcc", "#a59d88"], bar: ["#d8c59c", "#9a7f3f"], void: ["url(#f_void)", "#bdbab0"] };
+const HOLE_STYLE = { planter: ["#d4e0c8", "#8a9a7c"], tree: ["#b9cfa4", "#6f8a4a"], pool: ["#aee0f4", "#5aa9cf"], piano: ["#e4ddcc", "#a59d88"], bar: ["#d8c59c", "#9a7f3f"], void: ["url(#f_void)", "#bdbab0"], terrace: ["#e8e2d2", "#b3aa92"] };
 const centroid = pts => [pts.reduce((s, p) => s + p[0], 0) / pts.length, pts.reduce((s, p) => s + p[1], 0) / pts.length];
 function shapedLayer(room) {
   const T = OPEN[room], D = T.draw, x = T.x, y = T.y, smooth = D.smooth;
@@ -198,7 +199,13 @@ function shapedLayer(room) {
     if (lbl && Math.min(w, hh) > 110) g += txt((o.x0 + o.x1) / 2, (o.y0 + o.y1) / 2, lbl, 30, "#6b6350", 'font-weight="600"');
   }
   g += OL.map(o => `<path d="${smooth ? smoothPath(o) : polyPath(o)}" fill="none" stroke="#14302a" stroke-width="12" stroke-linejoin="round"/>`).join("");
-  return g + txt(x / 2, -60, `${ROOMS[room]}   ≈ ${metres(x)} × ${metres(y)} m   ·   ${Math.round(netArea(room))} m² útiles`, Math.max(34, x / Math.max(48, ROOMS[room].length * 1.15)), "#14302a", 'font-weight="600"');
+  const dc = D.deco, ty = dc ? -dc.top : 0;
+  if (dc) {
+    g += `<rect x="0" y="${-dc.top}" width="${x}" height="${dc.top}" fill="#e8e2d2" stroke="#b3aa92" stroke-width="10"/>`;
+    g += dc.divs.map(d => `<rect x="${d - 10}" y="${-dc.top}" width="20" height="${dc.top}" fill="#c9c0a8"/>`).join("");
+    g += `<path d="M0 0H${x}" stroke="#8fc0d0" stroke-width="22"/>` + txt((dc.divs[dc.divs.length - 1] + x) / 2, -dc.top / 2, "Terraza (se ve, no es montable)", 34, "#6b6350", 'font-weight="700"');
+  }
+  return g + txt(x / 2, -60 + ty, `${ROOMS[room]}   ≈ ${metres(x)} × ${metres(y)} m   ·   ${Math.round(netArea(room))} m² útiles`, Math.max(34, x / Math.max(48, ROOMS[room].length * 1.15)), "#14302a", 'font-weight="600"');
 }
 function openLayer(room) {
   const T = OPEN[room], x = T.x, y = T.y;
@@ -571,7 +578,7 @@ for (const k of TX4) {
   };
   $("terrace").appendChild(b);
 }
-const VENUES = [["Restaurantes", ["jr", "jt", "esc"]], ["Azul, lounges y lobby (combinables)", ["az", "l1", "l2", "at", "lv", "lb", "pc"]], ["Piscina", ["pi"]]];
+const VENUES = [["Restaurantes", ["jr", "jt", "esc"]], ["Azul, lounges y lobby (combinables)", ["az", "l1", "l2", "at", "lv", "lb", "pc"]], ["Piscina", ["pi"]], ["Otros", ["oo"]]];
 for (const [title, keys] of VENUES) {
   const h = document.createElement("h3"); h.className = "grp"; h.textContent = title; $("venues").appendChild(h);
   const box = document.createElement("div"); box.className = "rooms studios"; $("venues").appendChild(box);
@@ -738,7 +745,7 @@ $("add").onchange = e => {
 
 /* ---------- tabla de aforos ---------- */
 function drawCaps() {
-  const keys = ["1", "2", "3", "12", "23", "123", "s1", "s2", "s3", "tz", "jr", "jt", "esc", "az", "l1", "l2", "at", "lv", "lb", "pc", "pi", "pn", "gs", "gi"];
+  const keys = ["1", "2", "3", "12", "23", "123", "s1", "s2", "s3", "tz", "jr", "jt", "esc", "az", "l1", "l2", "at", "lv", "lb", "pc", "oo", "pi", "pn", "gs", "gi"];
   let h = `<thead><tr><th>Montaje</th>${keys.map(k => `<th>${ROOMS[k]}</th>`).join("")}</tr></thead><tbody>`;
   for (const [s, name] of Object.entries(SETUPS)) {
     h += `<tr><th scope="row">${name}</th>` + keys.map(k => {

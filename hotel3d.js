@@ -28,6 +28,7 @@ const SPACES = [
   { id: "s2", name: "Studio 2", group: "Salones", color: C.salon, room: "s2", parts: [{ poly: rc(716, 304, 752, 322), elev: 4.4, h: 2.25 }], area: "≈ 26 m²", alt: "2,25 m" },
   { id: "tz", name: "Terraza Mice", group: "Exteriores", color: C.ext, room: "tz", parts: [{ poly: rc(477, 194, 549, 257), elev: 0, h: .35 }], area: "≈ 485 m² (lo fijo incluido)", alt: "al aire libre" },
   { id: "pool", name: "Piscina", group: "Exteriores", color: C.agua, room: "pi", parts: [{ poly: rc(497, 306, 606, 332), elev: 0, h: .2 }], area: "≈ 350 m² útiles alrededor", alt: "al aire libre", note: "Montajes alrededor de la piscina (el vaso no es montable)." },
+  { id: "oo", name: "Open Office", group: "Otros espacios", color: C.salon, room: "oo", parts: [{ poly: rc(605, 406, 663, 434), elev: -2.8, h: 2.8 }], area: "≈ 147 m² útiles", alt: "interior", extra: "Un nivel por debajo de Jara", note: "Posición aproximada bajo Jara; terraza en la fachada, no montable." },
   { id: "garden", name: "Jardines", group: "Exteriores", color: C.ext, room: null, parts: [{ poly: MAP.garden, elev: 0, h: .08 }], area: "≈ 5.000 m² de exteriores", alt: "—", note: "Sin medidas de montaje todavía.", ghost: true },
   { id: "jara", name: "Jara", group: "Restaurantes y bares", color: C.rest, room: "jr", parts: [{ poly: rc(565, 371, 663, 434), elev: 0, h: 4.5 }], area: "≈ 510 m² útiles", alt: "interior" },
   { id: "jarat", name: "Jara Terrace", group: "Restaurantes y bares", color: C.rest, room: "jt", parts: [{ poly: MAP.jaraTerrace, elev: 0, h: .5 }], area: "≈ 125 m² útiles", alt: "al aire libre", note: "Borde curvo y árboles del plano; medidas estimadas." },
@@ -45,7 +46,7 @@ const SPACES = [
   { id: "esc", name: "Escondido Rooftop", group: "Restaurantes y bares", color: C.pink, room: "esc", parts: ESC.map((r, i) => ({ poly: rc(...r), elev: ESC_ELEV + i * .35, h: .35 })), area: "≈ 450 m² en 5 plataformas", alt: "planta 4 de Mediterráneo", extra: "Plano: 116 pax lounge · 128–164 pax ceremonia", note: "Montaje por plataformas pendiente (plantas 1 a 5 y capacidades ya recibidas)." }
 ];
 for (const sp of SPACES) { const xs = sp.parts.flatMap(p => p.poly.map(q => q[0])), ys = sp.parts.flatMap(p => p.poly.map(q => q[1])); sp.bbox = [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)]; sp.elev = Math.min(...sp.parts.map(p => p.elev)); sp.h = Math.max(...sp.parts.map(p => p.elev + p.h)) - sp.elev; }
-const GROUPS = ["Salones", "Exteriores", "Restaurantes y bares", "Azul y lounges", "Lobby y patios"];
+const GROUPS = ["Salones", "Exteriores", "Restaurantes y bares", "Azul y lounges", "Lobby y patios", "Otros espacios"];
 
 /* ---------- escena ---------- */
 const canvas = $("hotelCanvas"), stage = canvas.parentElement;

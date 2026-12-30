@@ -6,7 +6,7 @@ const ROOMS = {
   "12": "Terra 1 + 2", "23": "Terra 2 + 3", "123": "Terra 1 + 2 + 3",
   s1: "Studio 1", s2: "Studio 2", s3: "Studio 3", tz: "Terraza Mice",
   jr: "Jara (restaurante)", jt: "Jara Terrace", az: "Azul Lounge", esc: "Escondido Rooftop", pi: "Piscina",
-  lv: "Living", lb: "Library", l1: "Lounge Bar 1", l2: "Lounge Bar 2", at: "Terraza de Azul", pc: "Patio interior", pn: "Pasillo Azul-Terraza Mice", gs: "Foyer Raquet", gi: "Foyer Pool"
+  lv: "Living", lb: "Library", l1: "Lounge Bar 1", l2: "Lounge Bar 2", at: "Terraza de Azul", pc: "Patio interior", oo: "Open Office", pn: "Pasillo Azul-Terraza Mice", gs: "Foyer Raquet", gi: "Foyer Pool"
 };
 /* Terraza contigua a Terra 3 (su pared derecha). cm, estimados a escala sobre el plano del hotel (±1 m). */
 const TERRACE = { x: 2350, y: 2070, fixed: [
@@ -155,6 +155,16 @@ const PN = mk({ ...R2, outline: [[130, 145], [1290, 145], [1290, 384], [510, 384
 /* Jara Terrace, rehecha del plano original (px del plano adjunto, 9,09 px/m): zona blanca junto a la fachada de Jara, con borde curvo a la izquierda,
    palmeras y árboles existentes, y 3 plataformas rectangulares a la izquierda (en la franja de árboles) donde caben más mesas. */
 const crOpen = (P, n = 6) => { const o = []; for (let i = 0; i < P.length - 1; i++) { const p0 = P[Math.max(0, i - 1)], p1 = P[i], p2 = P[i + 1], p3 = P[Math.min(P.length - 1, i + 2)]; for (let k = 0; k < n; k++) { const t = k / n, t2 = t * t, t3 = t2 * t; o.push([0, 1].map(d => .5 * (2 * p1[d] + (-p0[d] + p2[d]) * t + (2 * p0[d] - 5 * p1[d] + 4 * p2[d] - p3[d]) * t2 + (-p0[d] + 3 * p1[d] - 3 * p2[d] + p3[d]) * t3))); } } o.push(P[P.length - 1]); return o; };
+/* Open Office (planta -2,80, un nivel por debajo de Jara): 9,2 × 19,1 m, del plano de reformado (DXF, estado reformado, en m).
+   Se gira el plano para dibujarlo apaisado con la terraza arriba. Diáfano, con 3 columnas y el bloque contiguo (oficina, escalera y aseos). La terraza se ve pero no se monta. */
+const OOT = (x, y) => [Math.round((66.3 - y) * 100), Math.round((x - 11) * 100)];
+const oor = (x0, y0, x1, y1) => { const [a, b] = OOT(x0, y0), [c, d] = OOT(x1, y1); return { x0: Math.min(a, c), y0: Math.min(b, d), x1: Math.max(a, c), y1: Math.max(b, d) }; };
+const OOM = mk({ ox: 0, oy: 0, s: 100, outline: [OOT(15.89, 65.92), OOT(15.89, 46.79), OOT(25.08, 46.79), OOT(25.08, 65.92)], items: [
+  { k: "block", name: "Oficina contigua, escalera y aseos", ...oor(19.75, 46.79, 25.08, 51.86) },
+  ...[[19.89, 62.32], [19.89, 58.72], [19.89, 55.12]].map(([x, y]) => ({ k: "col", ...oor(x, y, x + .67, y + .31) }))
+] });
+/* la terraza queda fuera del marco del montaje (solo se dibuja, encima de la fachada): top = su fondo en cm; divs = tabiques entre terrazas (x local) */
+OOM.draw.deco = { top: 359, divs: [62.95, 58.95, 55.15].map(y => Math.round((66.3 - y) * 100 - OOT(0, 65.92)[0])) };
 const OPEN = {
   tz: { ...TERRACE, base: { right: 0, left: 200, top: 605, bottom: 440 }, clear: { x0: 960, x1: 2350, y0: 620, y1: 1620 } },
   jr: { ...JRM, base: NO_BASE, clear: whole(JRM.x, JRM.y) },
@@ -167,13 +177,14 @@ const OPEN = {
   gi: { ...GI, no: ["gala", "cabaret", "teatro", "escuela", "u", "imperial"], base: NO_BASE, clear: whole(GI.x, GI.y) },
   pi: { ...PIM, no: ["imperial", "escuela", "u"], base: NO_BASE, clear: whole(PIM.x, PIM.y) },
   az: { ...AZM, base: NO_BASE, clear: whole(AZM.x, AZM.y) },
+  oo: { ...OOM, base: NO_BASE, clear: whole(OOM.x, OOM.y) },
   esc: { ...ESC, no: ["imperial", "teatro"], base: NO_BASE, clear: whole(ESC.x, ESC.y) }
 };
 /* ---- Espacios combinables (como los Terra): se unen por su posición real en el plano P2 (12,65 px/m) ---- */
 const P2POS = { l1: [567, 281], az: [597, 334], l2: [597, 492], at: [558, 334], lv: [705, 280], pc: [694, 337], lb: [705, 493] };   /* px del plano adjunto (9,09 px/m) */
 const AZ_ORDER = ["l1", "az", "l2", "at", "lv", "pc", "lb"];
 const AZ_SHORT = { l1: "Lounge Bar 1", az: "Azul Lounge", l2: "Lounge Bar 2", at: "Terraza de Azul", lv: "Living", pc: "Patio interior", lb: "Library" };
-const FLOOR_KIND = { s1: "carpet", s2: "carpet", s3: "carpet", esc: "check", pi: "stone", pn: "stone", gs: "stone", gi: "stone", jr: "zellige", jt: "stone", az: "zellige", l1: "zellige", l2: "zellige", at: "stone", lv: "terrazzo", lb: "terrazzo", pc: "stone", tz: "stone", terra: "carpet" };
+const FLOOR_KIND = { s1: "carpet", s2: "carpet", s3: "carpet", esc: "check", pi: "stone", pn: "stone", gs: "stone", gi: "stone", jr: "zellige", jt: "stone", az: "zellige", oo: "carpet", l1: "zellige", l2: "zellige", at: "stone", lv: "terrazzo", lb: "terrazzo", pc: "stone", tz: "stone", terra: "carpet" };
 const sh2 = (pts, dx, dy) => pts.map(([a, b]) => [a + dx, b + dy]);
 function combineOpen(pieces, label) {
   const parts = pieces.flatMap(p => (p.outlines || [p.outline]).map((o, i) => ({ o, f: (p.floors || [])[i] || p.floor, dx: p.dx, dy: p.dy })));
