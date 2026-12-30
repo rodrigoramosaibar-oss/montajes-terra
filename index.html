@@ -9,7 +9,7 @@
 <script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600&family=Instrument+Serif&display=swap">
-<link rel="stylesheet" href="app.css?v=8">
+<link rel="stylesheet" href="app.css?v=9">
 </head>
 <body>
 <header class="top">
@@ -59,12 +59,17 @@
       <div id="venues" class="venues" role="group" aria-label="Restaurantes, lounges, patios y piscina"></div>
       <p id="roomInfo" class="hint"></p>
     </section>
-    <section>
+    <section id="zonesSec">
+      <h2>Montaje combinado</h2>
+      <button id="zonesBtn" class="btn" aria-pressed="false">Varios montajes en esta sala</button>
+      <div id="zonesBox"></div>
+    </section>
+    <section class="zoff">
       <h2>Montaje</h2>
       <div id="setups" class="setups"></div>
       <div id="opts"></div>
     </section>
-    <section>
+    <section class="zoff">
       <h2><label for="pax">Comensales</label></h2>
       <div class="stepper">
         <button id="paxLess" aria-label="Quitar 5">−</button>
@@ -74,7 +79,7 @@
       <div id="meter" class="meter"><i class="g"></i><i class="a"></i><i class="r"></i><b></b></div>
       <div class="scale"><button id="useOpt"></button><button id="useMax"></button></div>
     </section>
-    <section>
+    <section class="zoff">
       <h2><label for="front">Miran a</label></h2>
       <select id="front">
         <option value="right">Escenario / pantalla (lado Terra 1)</option>
@@ -83,7 +88,7 @@
         <option value="bottom">Galería inferior del plano</option>
       </select>
     </section>
-    <section>
+    <section class="zoff">
       <h2>Extras</h2>
       <div id="extras" class="chips"></div>
     </section>
@@ -166,9 +171,9 @@
   <img id="previewImg" alt="Imagen del montaje">
 </dialog>
 
-<script src="engine.js?v=1798644000"></script>
-<script src="app.js?v=1798644000"></script>
-<script type="module" src="hotel3d.js?v=1798644000"></script>
+<script src="engine.js?v=1798650000"></script>
+<script src="app.js?v=1798650000"></script>
+<script type="module" src="hotel3d.js?v=1798650000"></script>
 <footer class="foot"><b>Kimpton Los Monteros Marbella</b><span>Herramienta interna de montajes · planos orientativos</span></footer>
 </body>
 </html>

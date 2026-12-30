@@ -164,7 +164,7 @@ const OOM = mk({ ox: 0, oy: 0, s: 100, outline: [OOT(15.89, 65.92), OOT(15.89, 4
   ...[[19.89, 62.32], [19.89, 58.72], [19.89, 55.12]].map(([x, y]) => ({ k: "col", ...oor(x, y, x + .67, y + .31) }))
 ] });
 /* la terraza queda fuera del marco del montaje (solo se dibuja, encima de la fachada): poly = su contorno en L (cm locales, debajo de la sala); bottom = lo que sobresale por debajo */
-OOM.draw.deco = { bottom: 434, poly: [OOT(15.89, 65.92), OOT(13.2, 65.92), OOT(13.2, 53.2), OOT(11.55, 53.2), OOT(11.55, 48.3), OOT(15.89, 48.3)], at: OOT(14.5, 59.5) };
+OOM.draw.deco = { bottom: 434, poly: [OOT(15.89, 65.92), OOT(13.2, 65.92), OOT(13.2, 53.2), OOT(11.55, 53.2), OOT(11.55, 48.3), OOT(15.89, 48.3)], at: OOT(14.5, 59.5), grass: true, doors: [{ x0: 380, x1: 480, y: 533 }] };
 const OPEN = {
   tz: { ...TERRACE, base: { right: 0, left: 200, top: 605, bottom: 440 }, clear: { x0: 960, x1: 2350, y0: 620, y1: 1620 } },
   jr: { ...JRM, base: NO_BASE, clear: whole(JRM.x, JRM.y) },
@@ -770,4 +770,28 @@ function count(items, chair = "green") {
   c[other] = c.chairs - c[chair];
   return c;
 }
-if (typeof module !== "undefined") module.exports = { hitsFixed, footprint, ensureRoom, comboKey, AZ_ORDER, build, capacity, count, seated, ROOMS, SETUPS, PER, STUDIOS, bounds, TERRACE, OPEN, isOpen, notOn, netArea, overFixed, slant, extrasOnly, ROUND_ROOM };
+
+/* ---------- varios montajes en una misma sala: se corta en franjas y cada una es una sala virtual ---------- */
+const encK = s => String(s).replace(/\d/g, d => "abcdefghij"[d]).replace(/\+/g, "P").replace(/-/g, "m");
+function zoneRoom(room, ax, lo, hi) {
+  const key = "zn_" + encK(`${room}_${ax}_${lo}_${hi}`);
+  if (OPEN[key]) return key;
+  const b = bounds(room), par = isOpen(room) ? OPEN[room] : null;
+  const ox = ax === "x" ? lo : b.x0, oy = ax === "y" ? lo : 0;
+  const w = ax === "x" ? hi - lo : b.x1 - b.x0, h = ax === "y" ? hi - lo : b.y1;
+  const fixed = [];
+  for (const o of par ? par.fixed : []) {
+    const x0 = Math.max(o.x0, ox), x1 = Math.min(o.x1, ox + w), y0 = Math.max(o.y0, oy), y1 = Math.min(o.y1, oy + h);
+    if (x1 > x0 && y1 > y0) fixed.push({ ...o, x0: x0 - ox, x1: x1 - ox, y0: y0 - oy, y1: y1 - oy });
+  }
+  OPEN[key] = { x: w, y: h, fixed, no: par && par.no ? par.no : [], base: NO_BASE, clear: whole(w, h), zone: { room, ox, oy } };
+  ROOMS[key] = "Zona";
+  return key;
+}
+/* frac = parte de la sala (0-1) para la primera zona; gap = hueco entre zonas (cm), p. ej. los biombos */
+function zoneSplit(room, frac, gap) {
+  const b = bounds(room), W = b.x1 - b.x0, Hh = b.y1, ax = W >= Hh ? "x" : "y", L = ax === "x" ? W : Hh, o0 = ax === "x" ? b.x0 : 0;
+  const cut = Math.round(L * frac / 10) * 10, g = gap || 0;
+  return { ax, cut: o0 + cut, gap: g, span: ax === "x" ? Hh : W, o: ax === "x" ? 0 : b.x0, zones: [zoneRoom(room, ax, o0, o0 + cut - g / 2), zoneRoom(room, ax, o0 + cut + g / 2, o0 + L)] };
+}
+if (typeof module !== "undefined") module.exports = { zoneRoom, zoneSplit, hitsFixed, footprint, ensureRoom, comboKey, AZ_ORDER, build, capacity, count, seated, ROOMS, SETUPS, PER, STUDIOS, bounds, TERRACE, OPEN, isOpen, notOn, netArea, overFixed, slant, extrasOnly, ROUND_ROOM };

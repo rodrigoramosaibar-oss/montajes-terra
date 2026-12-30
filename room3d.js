@@ -224,6 +224,7 @@ export function createRoom(canvas, holder) {
           put(g, new THREE.Mesh(boxG(w, hh, d), mat)).position.y = hh / 2;
           put(g, new THREE.Mesh(boxG(w + .06, .04, d + .06), MAT.wood)).position.y = hh + .02; break;
         }
+        case "screen": put(g, new THREE.Mesh(boxG(w, 1.6, d), MAT.grey)).position.y = .8; break;
         case "dance": put(g, new THREE.Mesh(boxG(w, .04, d), MAT.parquet)).position.y = .02; break;
         case "stage": put(g, new THREE.Mesh(boxG(w, .4, d), MAT.stage)).position.y = .2; break;
         case "tv": { const L = Math.max(w, d), alongX = w >= d; const grp = new THREE.Group(); grp.rotation.y = alongX ? 0 : Math.PI / 2; g.add(grp);

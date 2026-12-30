@@ -276,3 +276,13 @@ body.present .status .msg{display:none}
 #exitPresent:hover{opacity:1}
 @media(prefers-reduced-motion:reduce){.stage::before{animation:none}#plan.anim .mv{animation:none}}
 #plan [fill="#2e4a3a"]{fill:#bfe3d6}
+
+body.zones .zoff{display:none}
+#zonesBtn[aria-pressed=true]{background:var(--gold-tint);border-color:var(--gold);color:var(--gold-2)}
+#zonesBox{display:grid;gap:10px;margin-top:10px}
+.zone{border:1px solid var(--line);border-radius:12px;padding:10px;background:var(--s2);display:grid;gap:8px}
+.zone h3{margin:0;font-size:13px;font-weight:600}.zone h3 small{margin-left:8px;color:var(--soft);font-weight:400}
+.zrow{display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--ink-2)}
+.zrow select,.zrow input[type=number]{background:var(--s1,var(--s2));border:1px solid var(--line);color:var(--ink);border-radius:8px;padding:5px 8px;min-width:0}
+.zrow select{flex:1}.zrow input[type=number]{width:64px}.zrow input[type=range]{flex:1}
+.zchk{display:flex;gap:8px;align-items:center;font-size:12.5px;color:var(--ink-2)}

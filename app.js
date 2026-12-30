@@ -9,7 +9,7 @@ try { const s = JSON.parse(localStorage.getItem(KEY)); if (s) ensureRoom(s.room)
 let items = [], selected = null;
 
 const EXTRAS = { stage: "Escenario", tv: "TV", bar: "Barra", drink: "Estación de bebida", gueridon: "Gueridones", head: "Mesa presidencial", dance: "Pista de baile", dj: "DJ", buffet: "Buffet", tech: "Mesa técnica" };
-const NAMES = { r180: "Redonda 180", r200: "Redonda 200", board: "Tablero", cocktail: "Cóctel", gueridon: "Gueridón", bar: "Barra", drink: "Estación de bebida", dance: "Pista", dj: "DJ", buffet: "Buffet", tech: "Técnica", stage: "Escenario", tv: "TV", imperial: "Imperial", row: "Fila" };
+const NAMES = { screen: "Biombo", r180: "Redonda 180", r200: "Redonda 200", board: "Tablero", cocktail: "Cóctel", gueridon: "Gueridón", bar: "Barra", drink: "Estación de bebida", dance: "Pista", dj: "DJ", buffet: "Buffet", tech: "Técnica", stage: "Escenario", tv: "TV", imperial: "Imperial", row: "Fila" };
 const ICONS = {
   gala: '<circle cx="9" cy="8" r="5"/><circle cx="25" cy="8" r="5"/><circle cx="17" cy="19" r="5"/>',
   cabaret: '<circle cx="17" cy="13" r="6"/><g stroke="none"><circle cx="7" cy="13" r="2.5"/><circle cx="10" cy="21" r="2.5"/><circle cx="17" cy="23" r="2.5"/><circle cx="24" cy="21" r="2.5"/><circle cx="27" cy="13" r="2.5"/></g><path d="M8 2h18" fill="none" stroke-width="2"/>',
@@ -22,14 +22,14 @@ const ICONS = {
 };
 const cfg = () => ({ room: S.room, setup: S.setup, front: S.front, extras: S.extras, headPax: S.headPax, cabPax: S.cabPax, p180: S.p180, p200: S.p200, wide: S.wide, drinks: S.drinks, chair: S.chair, service: S.service, stageW: S.stageW, stageD: S.stageD, danceW: S.danceW, danceD: S.danceD });
 /* cada espacio guarda lo suyo: vacío la primera vez y, después, el último montaje */
-const PER_ROOM = ["setup", "front", "pax", "headPax", "cabPax", "p180", "p200", "chair", "wide", "drinks", "extras", "stage", "stageW", "stageD", "danceW", "danceD", "manual", "blank", "service"];
+const PER_ROOM = ["setup", "front", "pax", "headPax", "cabPax", "p180", "p200", "chair", "wide", "drinks", "extras", "stage", "stageW", "stageD", "danceW", "danceD", "manual", "blank", "service", "zones"];
 const emptyState = room => ({
   service: "meal",
   setup: isStudio(room) ? "imperial" : isOpen(room) ? "coctel" : "gala",
   front: isStudio(room) ? STUDIOS[room].front : "right",
   pax: isStudio(room) ? 12 : isOpen(room) ? 60 : room.length === 1 ? 80 : room.length === 2 ? 160 : 250,
   headPax: 6, cabPax: 7, p180: PER[S.chair].p180, p200: PER[S.chair].p200, chair: S.chair, wide: 2, drinks: 2,
-  extras: {}, stage: [], stageW: 4, stageD: 2, danceW: 5, danceD: 5, manual: [], blank: true
+  extras: {}, stage: [], stageW: 4, stageD: 2, danceW: 5, danceD: 5, manual: [], blank: true, zones: null
 });
 const snapshot = () => JSON.parse(JSON.stringify(Object.fromEntries(PER_ROOM.map(k => [k, S[k]]))));
 const cfgFor = (room, setup) => ({ ...cfg(), room, setup, front: isStudio(room) ? STUDIOS[room].front : room === S.room ? S.front : (S.rooms[room] || {}).front || "right", ...PER[S.chair] });
@@ -82,6 +82,7 @@ function shape(it, label) {
       for (let i = 0; i <= it.segs; i++) { const p = -L / 2 + head + i * 180; g += x ? `<path d="M${p} ${-h / 2}V${h / 2}" stroke="#cdbf9f" stroke-width="3"/>` : `<path d="M${-w / 2} ${p}H${w / 2}" stroke="#cdbf9f" stroke-width="3"/>`; }
       return g;
     }
+    case "screen": return `<rect x="${-w / 2}" y="${-h / 2}" width="${w}" height="${h}" fill="#aab3b0" stroke="#7f8a86" stroke-width="3"/>`;
     case "row": return "";
     case "dance": case "stage": {
       const dance = it.type === "dance", size = Math.max(18, Math.min(40, w / 9, h / 3));
@@ -201,8 +202,13 @@ function shapedLayer(room) {
   g += OL.map(o => `<path d="${smooth ? smoothPath(o) : polyPath(o)}" fill="none" stroke="#14302a" stroke-width="12" stroke-linejoin="round"/>`).join("");
   const dc = D.deco;
   if (dc) {
-    g += `<path d="${polyPath(dc.poly)}" fill="#e8e2d2" stroke="#b3aa92" stroke-width="10" stroke-linejoin="round"/>`;
-    g += `<path d="M0 ${y}H${x}" stroke="#8fc0d0" stroke-width="22"/>` + txt(dc.at[0], dc.at[1], "Terraza (solo alguna mesa de cóctel, no cuenta en el montaje)", 30, "#6b6350", 'font-weight="700"');
+    g += `<defs><pattern id="f_grass" width="26" height="26" patternUnits="userSpaceOnUse"><rect width="26" height="26" fill="#8fb36a"/><path d="M0 6H26M0 19H26" stroke="#7da05a" stroke-width="5"/></pattern></defs>`;
+    g += `<path d="${polyPath(dc.poly)}" fill="${dc.grass ? "url(#f_grass)" : "#e8e2d2"}" stroke="#b3aa92" stroke-width="10" stroke-linejoin="round"/>`;
+    for (const d of dc.doors || []) {   /* puerta con hoja abierta hacia la sala */
+      const w = d.x1 - d.x0;
+      g += `<rect x="${d.x0}" y="${d.y - 9}" width="${w}" height="18" fill="#f4efe2"/><path d="M${d.x0} ${d.y}V${d.y + w}A${w} ${w} 0 0 0 ${d.x1} ${d.y}" fill="none" stroke="#b9863f" stroke-width="8"/><path d="M${d.x0} ${d.y}V${d.y + w}" stroke="#b9863f" stroke-width="12"/>` + txt((d.x0 + d.x1) / 2, d.y + w + 40, "Puerta", 28, "#8a6a2c", 'font-weight="700"');
+    }
+    g += `<path d="M0 ${y}H${x}" stroke="#8fc0d0" stroke-width="22"/>` + txt(dc.at[0], dc.at[1], "Terraza con césped artificial (solo alguna mesa de cóctel, no cuenta en el montaje)", 30, "#31502a", 'font-weight="700"');
   }
   return g + txt(x / 2, -60, `${ROOMS[room]}   ≈ ${metres(x)} × ${metres(y)} m   ·   ${Math.round(netArea(room))} m² útiles`, Math.max(34, x / Math.max(48, ROOMS[room].length * 1.15)), "#14302a", 'font-weight="600"');
 }
@@ -357,7 +363,93 @@ function keepStage() {
   items.push(...(S.stage || []).map(it => JSON.parse(JSON.stringify(it))));
 }
 
-function regen() { if (S.blank) { items = S.manual = S.manual || []; return; } S.manual = null; selected = null; items = build(cfg(), S.pax, false); if (seated(items) < Math.min(S.pax, capacity(cfg()).max) && !stand(S.setup)) { const t = build(cfg(), S.pax, true); if (seated(t) > seated(items)) items = t; } keepStage(); }
+function regen() { if (zonesOn()) { S.manual = null; selected = null; items = zoneBuild(); return; } if (S.blank) { items = S.manual = S.manual || []; return; } S.manual = null; selected = null; items = build(cfg(), S.pax, false); if (seated(items) < Math.min(S.pax, capacity(cfg()).max) && !stand(S.setup)) { const t = build(cfg(), S.pax, true); if (seated(t) > seated(items)) items = t; } keepStage(); }
+
+
+/* ---------- varios montajes en la misma sala (zonas) ---------- */
+const zonesOn = () => !!(S.zones && S.zones.on) && !isStudio(S.room) && !isTerrace(S.room);
+const ZSET = [["gala", "Cena en redondas"], ["cabaret", "Cabaret"], ["teatro", "Teatro"], ["escuela", "Escuela"], ["imperial", "Mesa imperial"], ["coctel", "Cóctel"], ["coffee", "Coffee break"]];
+const ZEX = { tv: "TV", buffet: "Buffet", bar: "Barra" };
+const zCfg = (key, z) => ({ ...cfg(), room: key, setup: z.setup, front: z.front, extras: z.extras || {}, ...PER[S.chair] });
+const zSplit = () => zoneSplit(S.room, S.zones.split / 100, S.zones.screen ? 40 : 0);
+function zoneBuild() {
+  const Z = S.zones, sp = zSplit(), out = [];
+  sp.zones.forEach((key, i) => {
+    const z = Z.z[i], c = zCfg(key, z), T = OPEN[key].zone;
+    let its = build(c, z.pax, false);
+    if (!stand(z.setup) && seated(its) < Math.min(z.pax, capacity(c).max)) { const t = build(c, z.pax, true); if (seated(t) > seated(its)) its = t; }
+    its.forEach(it => { it.x += T.ox; it.y += T.oy; it.zone = i; });
+    out.push(...its);
+  });
+  if (Z.screen) {   /* biombos grises de 1,60 m en zigzag, solo para separar a la vista */
+    const n = Math.max(1, Math.round(sp.span / 120)), len = sp.span / n;
+    for (let k = 0; k < n; k++) {
+      const m = sp.o + (k + .5) * len, off = k % 2 ? 7 : -7, vert = sp.ax === "x";
+      out.push({ id: -1 - k, type: "screen", x: Math.round(vert ? sp.cut + off : m), y: Math.round(vert ? m : sp.cut + off), rot: 0, seats: [], w: vert ? 6 : Math.round(len - 6), h: vert ? Math.round(len - 6) : 6, zone: -1 });
+    }
+  }
+  return out;
+}
+const zoneCap = () => { const c = { opt: 0, max: 0 }; zSplit().zones.forEach((key, i) => { const z = S.zones.z[i], k = capacity(zCfg(key, z)); c.opt += Math.min(k.opt, Math.max(z.pax, 0) ? k.opt : 0); c.max += k.max; }); return c; };
+function zoneRefresh() {
+  const Z = S.zones, sp = zSplit(), c = count(items, S.chair), chk = checks();
+  document.querySelectorAll("#rooms button, #studios button, #terrace button, #venues button").forEach(b => b.setAttribute("aria-pressed", inSel(b.dataset.k)));
+  document.querySelectorAll("#setups button").forEach(b => b.setAttribute("aria-pressed", false));
+  $("meter").hidden = true; $("useOpt").parentElement.hidden = true; $("addAt").hidden = true;
+  $("doorLeg").textContent = isOpen(S.room) ? "Acceso" : "Puerta de servicio";
+  const bb = bounds(S.room);
+  $("roomInfo").textContent = `${ROOMS[S.room]}: ${((bb.x1 - bb.x0) / 100).toFixed(2).replace(".", ",")} × ${(bb.y1 / 100).toFixed(2).replace(".", ",")} m. Montaje combinado en ${Z.z.length} zonas.`;
+  let level = 0; const notes = [], rows = [];
+  sp.zones.forEach((key, i) => {
+    const z = Z.z[i], k = capacity(zCfg(key, z)), mine = items.filter(t => t.zone === i), placed = stand(z.setup) ? z.pax : seated(mine), name = ZSET.find(s => s[0] === z.setup)[1];
+    rows.push(`<li><b>Zona ${i + 1}, ${name}:</b> ${z.pax} pax pedidos${stand(z.setup) ? "" : `, ${placed} sentados`} (óptimo ${k.opt}, máximo ${k.max})</li>`);
+    if (z.pax > k.max) { level = 2; notes.push(`Zona ${i + 1}: el máximo es ${k.max}. No ofrecer.`); }
+    else if (z.pax > k.opt) { level = Math.max(level, 1); notes.push(`Zona ${i + 1}: supera el óptimo (${k.opt}). Consultar con F&B.`); }
+    if (!stand(z.setup) && placed < z.pax) { level = 2; notes.push(`Zona ${i + 1}: en el plano caben ${placed} de ${z.pax}.`); }
+  });
+  chk.msgs.forEach(t => notes.push(t));
+  if (chk.flags.includes(2)) level = 2; else if (chk.flags.includes(1)) level = Math.max(level, 1);
+  if (c.r180 > STOCK.r180 || c.r200 > STOCK.r200 || c.board > STOCK.board || c.cocktail > STOCK.cocktail || c.white > STOCK.white || c.green > STOCK.green) { level = 2; notes.push("Falta mobiliario en el almacén (ver tabla)."); }
+  notes.push("Cada zona se valida por su geometría; no se aplican los límites de la casa del espacio completo. Confirmar el aforo total con F&B.");
+  const total = Z.z.reduce((s, z) => s + z.pax, 0);
+  const L = [["ok", "Se puede ofrecer", "Puedes proponerlo al cliente.", "M5 12.5l4.5 4.5L19 7.5"], ["warn", "Consultar con F&B", "No lo confirmes sin hablar con F&B.", "M12 5v9M12 18.5v.5"], ["bad", "No ofrecer así", "Cambia las zonas, los montajes o los comensales.", "M6.5 6.5l11 11M17.5 6.5l-11 11"]][level];
+  $("status").className = "status " + L[0];
+  $("status").innerHTML = `<div class="sem" aria-hidden="true">${[2, 1, 0].map(k => `<i class="l${k}${k === level ? " on" : ""}"></i>`).join("")}</div><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="${L[3]}"/></svg>`
+    + `<div class="msg"><strong>${L[1]}</strong><b>${L[2]}</b><ul>${rows.join("")}${notes.map(n => `<li>${esc(n)}</li>`).join("")}</ul></div><div class="num" style="--p:1"><div class="ring"><em>${total}</em><span>pax</span></div><small>${Z.z.length} zonas</small></div>`;
+  $("stock").innerHTML = [["Redonda 180 cm", c.r180, STOCK.r180], ["Redonda 200 cm", c.r200, STOCK.r200], ["Tablero 180 × 45", c.board, STOCK.board], ["Mesa de cóctel", c.cocktail, STOCK.cocktail], ["Silla verde", c.green, STOCK.green], ["Silla blanca", c.white, STOCK.white]].filter(r => r[1] > 0).map(r => `<tr class="${r[1] > r[2] ? "over" : ""}"><td>${r[0]}</td><td><b>${r[1]}</b> de ${r[2]}</td></tr>`).join("");
+  $("rules").innerHTML = "<li>Cada zona aplica las separaciones de su montaje.</li><li>Los biombos solo separan a la vista: no cuentan como pared.</li>";
+  $("auto").hidden = true; $("clear").hidden = true; $("dragHint").hidden = true; $("selTools").hidden = true; $("syncPax").hidden = true;
+  drawPlan(); save();
+}
+function drawZones() {
+  const box = $("zonesBox"); if (!box) return;
+  const on = zonesOn(), okRoom = !isStudio(S.room) && !isTerrace(S.room);
+  document.body.classList.toggle("zones", on);
+  $("zonesBtn").setAttribute("aria-pressed", on); $("zonesBtn").disabled = !okRoom;
+  if (!on) { box.innerHTML = okRoom ? "" : `<p class="hint">No disponible en Studios ni en la terraza de Terra.</p>`; return; }
+  const Z = S.zones, sp = zSplit(), vert = sp.ax === "x";
+  const sides = vert ? [["right", "Pared derecha"], ["left", "Pared izquierda"], ["top", "Lado superior"], ["bottom", "Lado inferior"]] : [["top", "Lado superior"], ["bottom", "Lado inferior"], ["right", "Pared derecha"], ["left", "Pared izquierda"]];
+  const sel = (i, f, vals, cur) => `<select data-z="${i}" data-f="${f}">${vals.map(([v, t]) => `<option value="${v}"${v === cur ? " selected" : ""}>${t}</option>`).join("")}</select>`;
+  box.innerHTML = Z.z.map((z, i) => `<div class="zone"><h3>Zona ${i + 1}<small>${vert ? (i ? "derecha" : "izquierda") : (i ? "abajo" : "arriba")}</small></h3>`
+    + `<div class="zrow">${sel(i, "setup", ZSET, z.setup)}<input type="number" min="1" max="400" data-z="${i}" data-f="pax" value="${z.pax}" aria-label="Pax zona ${i + 1}"><span>pax</span></div>`
+    + `<div class="zrow"><span>Miran a</span>${sel(i, "front", sides, z.front)}</div>`
+    + `<div class="chips">${Object.entries(ZEX).map(([k, n]) => `<button data-z="${i}" data-x="${k}" aria-pressed="${!!(z.extras || {})[k]}">${n}</button>`).join("")}</div></div>`).join("")
+    + `<div class="zrow"><span>Reparto</span><input type="range" id="zSplit" min="25" max="75" step="5" value="${Z.split}" aria-label="Reparto de la sala entre las zonas"><span>${Z.split}%</span></div>`
+    + `<label class="zchk"><input type="checkbox" id="zScreen"${Z.screen ? " checked" : ""}> Biombos grises de 1,60 m entre zonas</label>`;
+  const go = fn => { if (S.manual && !confirm("Se perderán los cambios hechos a mano en este espacio. ¿Seguir?")) { drawZones(); return; } fn(); regen(); drawOpts(); refresh(); };
+  box.querySelectorAll("select[data-z], input[data-f]").forEach(e => e.onchange = () => go(() => { const z = Z.z[+e.dataset.z]; z[e.dataset.f] = e.dataset.f === "pax" ? Math.max(1, Math.min(400, +e.value || 1)) : e.value; }));
+  box.querySelectorAll("button[data-x]").forEach(b => b.onclick = () => go(() => { const z = Z.z[+b.dataset.z]; z.extras = { ...(z.extras || {}), [b.dataset.x]: !(z.extras || {})[b.dataset.x] }; }));
+  $("zSplit").onchange = e => go(() => { Z.split = +e.target.value; });
+  $("zScreen").onchange = e => go(() => { Z.screen = e.target.checked; });
+}
+$("zonesBtn").onclick = () => {
+  if (S.zones && S.zones.on) { if (!confirm("Se quita el montaje combinado y se vuelve al montaje normal. ¿Seguir?")) return; S.zones = null; S.blank = false; S.manual = null; return change(); }
+  if (S.manual && S.manual.length && !confirm("Se perderán los cambios hechos a mano en este espacio. ¿Seguir?")) return;
+  S.blank = false; S.manual = null;
+  const b = bounds(S.room), vert = (b.x1 - b.x0) >= b.y1;
+  S.zones = { on: true, split: 55, screen: true, z: [{ setup: "gala", pax: 60, front: vert ? "right" : "top", extras: {} }, { setup: "teatro", pax: 30, front: vert ? "left" : "bottom", extras: { tv: true } }] };
+  change();
+};
 
 function planSVG(flags, sel, dark = false) {
   night = dark;
@@ -392,6 +484,7 @@ function drawPlan() {
 
 function refresh() { refresh0(); updateHero(); if (window.App && App.onRefresh) App.onRefresh(); }
 function refresh0() {
+  if (zonesOn()) return zoneRefresh();
   const cap = capacity(cfg()), c = count(items, S.chair), chk = checks();
   const headPax = items.filter(i => i.head).reduce((s, i) => s + i.seats.length, 0);
   const placed = stand(S.setup) ? S.pax : seated(items);
@@ -609,7 +702,7 @@ for (const k of Object.keys(STUDIOS)) {
 for (const [k, name] of Object.entries(SETUPS)) {
   const b = document.createElement("button"); b.dataset.k = k;
   b.innerHTML = `<svg viewBox="0 0 34 26" aria-hidden="true">${ICONS[k]}</svg>${name}`;
-  b.onclick = () => apply(() => { S.blank = false; S.setup = k; });
+  b.onclick = () => apply(() => { S.zones = null; S.blank = false; S.setup = k; });
   $("setups").appendChild(b);
 }
 for (const [k, name] of Object.entries(EXTRAS)) {
@@ -642,6 +735,7 @@ function drawOpts() {
   if (S.extras.stage) h += dims("stage", "Escenario");
   if (S.extras.dance) h += dims("dance", "Pista de baile");
   o.innerHTML = h;
+  drawZones();
   o.querySelectorAll("input[data-dim]").forEach(i => i.onchange = () => {
     S[i.dataset.dim] = Math.max(1, Math.min(24, +i.value || 1)); i.value = S[i.dataset.dim];
     const key = i.dataset.dim.slice(0, -1);
