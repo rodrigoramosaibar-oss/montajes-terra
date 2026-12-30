@@ -160,7 +160,7 @@ const crOpen = (P, n = 6) => { const o = []; for (let i = 0; i < P.length - 1; i
 const OOT = (x, y) => [Math.round((66.3 - y) * 100), Math.round((x - 11) * 100)];
 const oor = (x0, y0, x1, y1) => { const [a, b] = OOT(x0, y0), [c, d] = OOT(x1, y1); return { x0: Math.min(a, c), y0: Math.min(b, d), x1: Math.max(a, c), y1: Math.max(b, d) }; };
 const OOM = mk({ ox: 0, oy: 0, s: 100, outline: [OOT(15.89, 65.92), OOT(15.89, 46.79), OOT(25.08, 46.79), OOT(25.08, 65.92)], items: [
-  { k: "block", name: "Oficina contigua, escalera y aseos", ...oor(19.75, 46.79, 25.08, 51.86) },
+  { k: "block", name: "Oficina", ...oor(19.75, 46.79, 25.08, 51.86) },
   ...[[19.89, 62.32], [19.89, 58.72], [19.89, 55.12]].map(([x, y]) => ({ k: "col", ...oor(x, y, x + .67, y + .31) }))
 ] });
 /* la terraza queda fuera del marco del montaje (solo se dibuja, encima de la fachada): top = su fondo en cm; divs = tabiques entre terrazas (x local) */

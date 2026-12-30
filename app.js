@@ -162,7 +162,7 @@ const OPEN_NOTE = {
   pn: "Pasillo Azul-Terraza Mice: paseo ancho al norte de la piscina, entre el Costa Club y la Terraza Mice, con un parterre. Ideal para coffee break o cóctel. Medidas del plano (±1 m): confirmar los límites con Rodrigo.",
   jt: "Borde curvo de la jardinera y cinco árboles tomados del plano de la terraza (±1 m). Validar en sala.",
   jr: "Columnas, tabiques de servicio y estaciones de buffet fijos, leídos del plano (±1 m, sin cotas). Las bancadas no se cuentan: se retiran. Validar en sala.",
-  oo: "Un nivel por debajo de Jara (cota −2,80). Espacio diáfano: solo 3 columnas y, a la derecha, el bloque contiguo (oficina, escalera y aseos). Medidas leídas del plano de reformado (±0,5 m). La terraza de la fachada se ve pero no se monta. Va solo, no se combina.",
+  oo: "Un nivel por debajo de Jara (cota −2,80). Espacio diáfano: solo 3 columnas y, a la derecha, la oficina que queda de frente al entrar. Medidas leídas del plano de reformado (±0,5 m). La terraza de la fachada se ve, pero admite como mucho alguna mesa de cóctel y no cuenta en el montaje. Va solo, no se combina.",
   az: "Barra isla, escaleras, columnas y asiento fijo leídos del plano de distribución (±1 m). Los dos lounges y la terraza de Azul son espacios aparte. Validar en sala.",
   pi: "Entorno de la piscina: el vaso no es montable y se deja 1 m libre junto al agua. Tumbonas y camas se retiran. Medidas leídas del plano (±1 m). Exterior: plan de lluvia por confirmar.",
   esc: "Cinco plataformas dibujadas del plano de plataformas, sin cotas (escala estimada). Los aforos del plano (116 cóctel, 128 y 164 ceremonia) son orientativos, no una norma."
@@ -203,7 +203,7 @@ function shapedLayer(room) {
   if (dc) {
     g += `<rect x="0" y="${-dc.top}" width="${x}" height="${dc.top}" fill="#e8e2d2" stroke="#b3aa92" stroke-width="10"/>`;
     g += dc.divs.map(d => `<rect x="${d - 10}" y="${-dc.top}" width="20" height="${dc.top}" fill="#c9c0a8"/>`).join("");
-    g += `<path d="M0 0H${x}" stroke="#8fc0d0" stroke-width="22"/>` + txt(x / 2, -dc.top / 2, "Terraza (se ve, no es montable)", 34, "#6b6350", 'font-weight="700"');
+    g += `<path d="M0 0H${x}" stroke="#8fc0d0" stroke-width="22"/>` + txt(x / 2, -dc.top / 2, "Terraza (solo alguna mesa de cóctel, no cuenta en el montaje)", 30, "#6b6350", 'font-weight="700"');
   }
   return g + txt(x / 2, -60 + ty, `${ROOMS[room]}   ≈ ${metres(x)} × ${metres(y)} m   ·   ${Math.round(netArea(room))} m² útiles`, Math.max(34, x / Math.max(48, ROOMS[room].length * 1.15)), "#14302a", 'font-weight="600"');
 }
